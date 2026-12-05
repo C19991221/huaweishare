@@ -585,6 +585,9 @@ public sealed class FloatingDropWindow : Window
 
 	private async void OnDrop(object sender, DragEventArgs e)
 	{
+		// 标记已处理：不写这一句时，同一个 drop 会沿可视树继续往上冒泡，
+		// 上层若也挂了 Drop 就会再收一次 —— 表现就是「拖 4 个变 8 个」。
+		e.Handled = true;
 		_dragOver = false;
 		ResetSurface();
 		if (!e.DataView.Contains(StandardDataFormats.StorageItems))
@@ -594,7 +597,8 @@ public sealed class FloatingDropWindow : Window
 		List<string> list = (from i in await e.DataView.GetStorageItemsAsync()
 			select i.Path into p
 			where !string.IsNullOrEmpty(p)
-			select p).ToList();
+			select p).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+		MainWindow.Log("悬浮窗接住拖放: " + list.Count + " 项 | " + string.Join(" | ", list));
 		if (list.Count != 0)
 		{
 			await SendAsync(list);

@@ -303,11 +303,24 @@ public sealed class SendPopupWindow : Window, IComponentConnector
 				_instance = null;
 			};
 		}
+		// 每次都是「新的一单」：先把上一单的文件清干净再放进去。
+		// 以前这里是纯追加（AddFiles 里有 Contains 去重，但只对同一批有效），
+		// 窗口又是单例复用的，于是拖 4 个 → 再拖 4 个就变成 8 个、
+		// 12 个……列表越堆越长，最后发出去的是历史文件的合集。
+		_instance.ResetFiles();
 		_instance.AddFiles(files);
 		_instance.ShowAndFocus();
 		// 窗口是复用的（_instance 一直挂着），不能只在构造函数里扫一次设备：
 		// 否则第二次右键时列表还是几分钟前那几台，和主页面显示的在线设备对不上。
 		_instance.ReloadDevices();
+	}
+
+	/// <summary>清空本单已选文件，让下一次投递从零开始。</summary>
+	private void ResetFiles()
+	{
+		_files.Clear();
+		UpdateFileSummary();
+		UpdateButtons();
 	}
 
 	public SendPopupWindow()

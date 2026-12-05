@@ -122,8 +122,19 @@ public sealed class MainWindow : Window, IComponentConnector
 				{
 				}
 			};
-			base.AppWindow.Closing += delegate
+			// 点标题栏的 X 只收进托盘，不能真的关掉窗口。
+			// 这里必须 args.Cancel = true：只调 HideToTray() 的话窗口照样会被销毁，
+			// 之后托盘和菜单里的「打开主界面」都拿一个已死的 AppWindow，
+			// 表现就是「进不了主页面」——进程还在，界面再也出不来。
+			// 自绘标题栏那会儿 X 是自定义按钮、直接走 HideToTray()，所以这个坑
+			// 直到换回系统原生标题栏（X 走 WM_CLOSE → Closing）才暴露。
+			base.AppWindow.Closing += delegate(AppWindow sender, AppWindowClosingEventArgs args)
 			{
+				if (App.IsQuitting)
+				{
+					return;
+				}
+				args.Cancel = true;
 				HideToTray();
 			};
 			_hWnd = WindowNative.GetWindowHandle(this);

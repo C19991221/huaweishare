@@ -412,9 +412,16 @@ public class App : Application, IXamlMetadataProvider
 		});
 	}
 
+	/// <summary>
+	/// 正在真正退出（不是收进托盘）。主窗口的 Closing 里靠它区分
+	/// 「点 X 收起来」和「菜单 → 退出」——后者必须放行，否则退不掉。
+	/// </summary>
+	public static bool IsQuitting { get; private set; }
+
 	/// <summary>退出程序（托盘「退出」和菜单「文件 → 退出」共用）。</summary>
 	internal void QuitApp()
 	{
+		IsQuitting = true;
 		try
 		{
 			_ipc?.Stop();
