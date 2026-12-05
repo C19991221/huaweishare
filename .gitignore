@@ -1,3 +1,6 @@
+# gitsync 的绑定配置（只含 owner/name，不含 token）
+.gitsync.json
+
 # ---- 构建产物 ----
 bin/
 obj/
