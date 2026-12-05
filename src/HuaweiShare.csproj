@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>HuaweiShare</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>netcoreapp8.0</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>12.0</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <!--
+    编译需要一份「已安装的华为分享程序目录」来提供运行时依赖
+    （WinRT.Runtime.dll / Microsoft.WinUI.dll / Microsoft.Windows.SDK.NET.dll 等）。
+    本仓库只放源码，不放这些二进制。
+
+    默认值指向默认安装位置，装在别处请覆盖：
+        dotnet build -p:HuaweiShareAppDir="D:\somewhere\HuaweiShare"
+    或者直接用仓库根的 src\build.ps1，它接受 -AppDir 参数。
+  -->
+  <PropertyGroup>
+    <HuaweiShareAppDir Condition="'$(HuaweiShareAppDir)' == ''">$(LOCALAPPDATA)\Programs\HuaweiShare</HuaweiShareAppDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="WinRT.Runtime">
+      <HintPath>$(HuaweiShareAppDir)\WinRT.Runtime.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.WinUI">
+      <HintPath>$(HuaweiShareAppDir)\Microsoft.WinUI.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Windows.SDK.NET">
+      <HintPath>$(HuaweiShareAppDir)\Microsoft.Windows.SDK.NET.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.InteractiveExperiences.Projection">
+      <HintPath>$(HuaweiShareAppDir)\Microsoft.InteractiveExperiences.Projection.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

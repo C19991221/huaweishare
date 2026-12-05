@@ -1,0 +1,33 @@
+[package]
+name = "hishare-mobile"
+version = "0.1.0"
+edition = "2021"
+description = "HiShare 华为分享协议 —— Android 端 JNI 封装"
+license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
+publish = false
+
+[workspace]
+members = ["protocol"]
+
+[lib]
+name = "hishare_mobile"
+crate-type = ["cdylib"]
+
+# 主机端测试工具，不进 APK（Android 构建时只编 --lib）。
+[[bin]]
+name = "sendtest"
+path = "src/bin/sendtest.rs"
+
+[dependencies]
+hishare = { path = "protocol" }
+jni = "0.21"
+serde_json = "1"
+rand = "0.8"
+rsa = { version = "0.9", features = ["sha2"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

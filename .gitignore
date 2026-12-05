@@ -1,0 +1,27 @@
+# ---- 构建产物 ----
+bin/
+obj/
+out/
+*.user
+*.suo
+.vs/
+*.dll
+*.pdb
+*.exe
+*.pri
+
+# ---- 安卓 ----
+android/build/
+android/rust/target/
+android/app/src/main/jniLibs/
+*.apk
+*.idsig
+*.so
+*.a
+local.properties
+
+# ---- 系统 ----
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log

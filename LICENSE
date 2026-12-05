@@ -1,0 +1,42 @@
+HuaweiShare 修改版与安卓客户端的许可说明
+========================================
+
+本项目由两部分组成，许可情况不同，请分别阅读。
+
+1. PC 端（src/、installer/）
+---------------------------
+PC 端是对华为官方「华为分享」(HuaweiShare) Windows 客户端的**修改版**：
+在原安装包基础上修复缺陷、补齐功能，并重写了安装器。
+
+本项目作者不主张对华为官方代码的任何著作权，也不对原官方组件进行再授权。
+华为官方客户端及其运行时组件（HuaweiShare.exe、HuaweiShare.dll、.pri 资源、
+hsharengine.dll 转输引擎等）的著作权归华为技术有限公司所有，
+其使用受你与华为之间的最终用户许可协议约束。
+
+本仓库中由本项目作者新写的部分（安装器、界面层改动、工具脚本、文档）
+以 PolyForm Noncommercial License 1.0.0 授权，
+与上游 HiShare 保持一致，详见 LICENSES/HiShare-LICENSE.txt。
+
+2. 安卓端（android/）
+---------------------
+安卓端的 Rust 协议层派生自 HiShare
+（<https://github.com/SoulLinkIly/HiShare>，作者 LCH），
+同样以 PolyForm Noncommercial License 1.0.0 授权。
+
+Required Notice: Copyright (c) 2026 LCH (https://github.com/SoulLinkIly/HiShare)
+
+完整许可原文见 LICENSES/HiShare-LICENSE.txt
+上游 NOTICE 见 LICENSES/HiShare-NOTICE.md
+
+3. 简单说
+---------
+- 个人使用、学习、研究、非营利场景：免费，直接用。
+- 任何商业用途（含公司内部使用、随硬件出货、SaaS、客户交付、收费支持）：
+  需要分别联系本项目作者与上游作者获得授权。
+- 不得移除本文件与 LICENSES/ 目录下的任何声明。
+
+4. 商标
+-------
+华为、鸿蒙、HarmonyOS 是华为技术有限公司的商标；
+iPad、iPhone 是 Apple Inc. 的商标。
+本项目是独立第三方开发的互操作性实现，与上述公司无任何隶属或合作关系。

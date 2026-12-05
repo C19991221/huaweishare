@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 tools/make_icons.ps1 生成，别手改。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#7C5CD6"
+        android:pathData="M6,1h12a5,5 0 0 1 5,5v12a5,5 0 0 1 -5,5h-12a5,5 0 0 1 -5,-5v-12a5,5 0 0 1 5,-5z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M7.1,7.4h9.8a1.9,1.9 0 0 1 1.9,1.9v5.4a1.9,1.9 0 0 1 -1.9,1.9h-9.8a1.9,1.9 0 0 1 -1.9,-1.9v-5.4a1.9,1.9 0 0 1 1.9,-1.9z" />
+    <path android:fillColor="#7C5CD6" android:pathData="M7.2,8.8h9.6a0.6,0.6 0 0 1 0.6,0.6v4.4a0.6,0.6 0 0 1 -0.6,0.6h-9.6a0.6,0.6 0 0 1 -0.6,-0.6v-4.4a0.6,0.6 0 0 1 0.6,-0.6z" />
+    <path android:fillColor="#7C5CD6" android:pathData="M11.35,15.2h1.3a0.35,0.35 0 0 1 0.35,0.35v0a0.35,0.35 0 0 1 -0.35,0.35h-1.3a0.35,0.35 0 0 1 -0.35,-0.35v-0a0.35,0.35 0 0 1 0.35,-0.35z" />
+</vector>

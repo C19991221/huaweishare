@@ -1,0 +1,255 @@
+<div align="center">
+
+# 华为分享 · 修改版
+
+**让 Windows 与华为 / 鸿蒙设备之间传文件，回到它本该有的样子**
+
+PC 端在原版 Windows 客户端上修复与增强 · 安卓端基于 HiShare 协议层重写
+
+[![Platform](https://img.shields.io/badge/Windows-10%201809%2B%20%7C%2011-0078D4?logo=windows)](https://github.com/C19991221/huaweishare)
+[![Platform](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/C19991221/huaweishare)
+[![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://github.com/C19991221/huaweishare)
+[![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-orange)](LICENSES/HiShare-LICENSE.txt)
+
+</div>
+
+---
+
+## 这是什么
+
+华为的「多屏协同 / 超级终端」把手机和电脑连在一起的能力，在 Windows 上一直缺一个称手的客户端。
+官方出过一个独立的「华为分享」Windows 版，能用，但毛病不少——设备列表会黏住不消失、右键菜单时灵时不灵、
+发送打到已经失效的端口、窗口没有最小化按钮……
+
+**这个项目做了两件事：**
+
+- **PC 端**：在原版 Windows 客户端上把这些问题一个个修掉，并把界面拉回 Windows 原生的样子。
+- **安卓端**：把开源项目 [HiShare](https://github.com/SoulLinkIly/HiShare) 的 Rust 协议层移植到 Android，
+  配一套自写的 Java 界面，让手机也能作为接收方参与进来。
+
+两端走的是同一套协议（TCP/UDP 5684），可以互发。
+
+> ⚠️ 这是**个人非商业项目**的修改版，不是华为官方产品，与华为没有任何隶属关系。
+> 使用前请阅读 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
+
+---
+
+## 截图
+
+| PC 端主界面 | 安卓端 |
+|---|---|
+| ![PC](docs/screenshots/pc-main.png) | ![Android](docs/screenshots/android-main.png) |
+
+<div align="center">
+<img src="docs/screenshots/android-icons.png" width="720" alt="安卓端设备图标">
+</div>
+
+---
+
+## 功能
+
+### 两端都有
+
+- 🔍 **局域网自动发现** —— 同一网段内自动找到对方，不需要配对码，不需要登录账号
+- 📤 **双向互传** —— 电脑发手机、手机发电脑，支持多文件队列
+- 📋 **传输记录** —— 每台设备的历史收发都留在本地，带时间、方向、文件数和结果
+- 🔒 **加密传输** —— 沿用官方协议的信道加密，文件不经过任何服务器
+
+### PC 端额外有
+
+- 📂 **资源管理器右键菜单** —— 右键任意文件 →「华为分享 ▸ 发给 XXX」，一步发出；
+  设备列表每 5 秒跟在线设备同步，没有设备时自动收起分隔线
+- 🪟 **拖到悬浮窗即发** —— 常驻小窗，把文件拖上去松手，选设备就走
+- 📥 **接收目录可配** —— 收件自动落到指定文件夹，可选收完自动打开
+- 🔗 **开机自启 / 托盘常驻** —— 平时在托盘里，不占任务栏
+- 📶 **移动热点辅助** —— 没路由器时可以直接开热点给手机连
+- 🩺 **连接环境自检** —— 一键检查防火墙、网卡、端口占用、同网段设备
+
+### 安卓端额外有
+
+- 📲 **作为接收方** —— 手机开着页面就能被电脑发现并接收文件
+- 🎨 **自绘设备图标** —— 电脑 / 手机 / 平板 / 未知四类，矢量绘制，深色模式自适应
+- 📜 **可滚动传输记录** —— 记录多了能上下翻，最新一条始终在底部
+- 🔗 **分享入口** —— 从别的 App 分享文件时可以直接选「华为分享」发出去
+
+---
+
+## 安装
+
+### PC 端
+
+从 [Releases](https://github.com/C19991221/huaweishare/releases) 下载安装包，双击安装。
+
+- **系统要求**：Windows 10 1809 (17763) 或更高，x64
+- **不需要**单独装 .NET 运行时，安装包自带
+- 安装到 `%LOCALAPPDATA%\Programs\HuaweiShare`，不写系统目录
+- 静默安装：`HuaweiShare-Setup.exe /S`
+- 卸载：设置 → 应用，或运行安装目录下的卸载入口
+
+首次启动会引导你装一次资源管理器右键菜单（可选）。装完后在任意文件上右键就能看到「华为分享」。
+
+### 安卓端
+
+从 [Releases](https://github.com/C19991221/huaweishare/releases) 下载 APK 直接安装。
+
+- **系统要求**：Android 5.0 (API 21) 或更高，arm64-v8a
+- 首次打开需要授予「附近设备 / 本地网络」与「存储」权限
+- 手机与电脑需在**同一局域网**（同一路由器，或电脑开热点让手机连）
+
+---
+
+## 怎么用
+
+1. **两端都打开程序**，电脑端主界面会列出发现的设备，手机端会显示「在线设备 N 台」。
+2. **电脑 → 手机**：主界面选文件 → 点设备 → 发送；或者右键文件 →「华为分享 ▸ 发给 XXX」。
+3. **手机 → 电脑**：手机端点「点这里发送文件」，选文件、选电脑、发。
+4. 传完的记录在「传输记录」里，两端都有。
+
+> 如果互相看不到：先确认在同一网段（`ipconfig` 看电脑 IP，手机 Wi-Fi 详情看 IP，前三段要一样），
+> 再检查 Windows 防火墙是否放行了 5684 端口。PC 端菜单「帮助 ▸ 检查连接环境…」会自动查这些。
+
+---
+
+## 仓库结构
+
+```
+.
+├── src/                      PC 端 C# 源码（WinUI 3）
+│   ├── HuaweiShare/              应用层：主窗、悬浮窗、对话框、主题令牌
+│   ├── HuaweiShare.Services/     服务层：设备发现、传输、右键菜单、热点、设置
+│   └── HuaweiShare.Views/        页面：发送 / 接收 / 历史 / 设置
+├── installer/                安装器与卸载器源码（自写，无第三方依赖）
+├── android/                  安卓端
+│   ├── app/src/main/java/        Java 界面与业务
+│   ├── rust/protocol/            协议层（派生自 HiShare）
+│   ├── rust/src/bridge.rs        JNI 桥
+│   ├── tools/make_icons.ps1      图标生成脚本
+│   └── build.ps1                 构建脚本
+├── docs/screenshots/         截图
+├── LICENSES/                 上游许可证原文与 NOTICE
+├── NOTICE.md                 来源、依赖、声明
+└── LICENSE                   本项目许可说明
+```
+
+---
+
+## 从源码构建
+
+### PC 端
+
+需要 .NET SDK 8.0 与 Windows App SDK 运行时。
+
+先装一份官方「华为分享」到默认位置（或用 `-AppDir` 指向任意一份运行时目录），
+编译时的引用都从那里取。
+
+```powershell
+cd src
+
+# 直接编译（脚本会扫源码、收集托管引用、生成 build.rsp、调 csc）
+.\build.ps1 -AppDir "$env:LOCALAPPDATA\Programs\HuaweiShare"
+
+# 只生成 build.rsp，不编译
+.\build.ps1 -AppDir "$env:LOCALAPPDATA\Programs\HuaweiShare" -RspOnly
+
+# 没装 Roslyn 工具集时，脚本会按 -Roslyn 版本自动从 NuGet 拉
+.\build.ps1 -AppDir "$env:LOCALAPPDATA\Programs\HuaweiShare" -Roslyn 4.11.0
+```
+
+`build.ps1` 会用 Roslyn 直接调 `csc.exe`，产物是一个 `HuaweiShare.dll`，
+替换到运行时目录即可生效。之所以不用 `msbuild`：WinUI 3 的 XAML 编译产物
+（`HuaweiShare_XamlTypeInfo`、CsWinRT 帮助类）已经在仓库里，重新生成反而容易冲突。
+
+> XAML 相关的生成代码（`HuaweiShare_XamlTypeInfo/`、`WinRT.HuaweiShare*`）是
+> 编译器与 CsWinRT 自动生成的，**不要手改**。
+
+### 安装器
+
+`installer/` 下三个文件，用 .NET Framework 自带的 `csc` 编译即可，没有第三方依赖：
+
+```powershell
+# 安装器（Setup.exe，WinForms）
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:Setup.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.FileSystem.dll installer\Setup.cs
+
+# 卸载器
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:Uninstall.exe /r:System.Windows.Forms.dll installer\Uninstaller.cs installer\UninstallMain.cs
+```
+
+安装包的做法是把 `payload.zip`（整个运行时目录打成的 zip）追加到 `Setup.exe` 末尾，
+程序启动时从自身尾部读回来解压到 `%LOCALAPPDATA%\Programs\HuaweiShare`。
+仓库不放 payload，需要自行从运行时目录打包。
+
+### 安卓端
+
+需要 JDK 11、Android SDK（build-tools 36 / platform android-37）、NDK、Rust 工具链。
+
+```powershell
+# 全部编（Rust + Java）
+.\build.ps1
+
+# 只重编 Java 与资源，跳过 Rust（省时间）
+.\build.ps1 -SkipRust
+
+# SDK / NDK 不在默认位置时显式指定
+.\build.ps1 -Sdk "D:\Android\Sdk" -NdkBin "D:\Android\Sdk\ndk\27.0.12077973\toolchains\llvm\prebuilt\windows-x86_64\bin"
+```
+
+脚本会依次跑 `aapt2` → `javac` → `d8` → `zipalign` → `apksigner`，
+产物是签好名的 APK。SDK 路径会依次从 `-Sdk`、`ANDROID_HOME`、`ANDROID_SDK_ROOT`、
+`%LOCALAPPDATA%\Android\Sdk` 查找；NDK 同理。
+
+> 注意：`javac` **不能**用 `-bootclasspath android.jar`，
+> 那样会把 `java.lang.invoke.LambdaMetafactory` 挡掉，所有 lambda 都编不过。
+> 正确做法是把 `android.jar` 放进 `-classpath`，让 lambda 的元工厂来自 JDK。
+
+---
+
+## 已知限制
+
+- **协议是逆向整理出来的**，不是华为公开的接口。华为若改动协议，两端都可能失效。
+- 目前只支持**同一局域网**。跨网段、跨 NAT 不通。
+- 安卓端只编了 `arm64-v8a`，32 位设备与 x86 模拟器装不上。
+- PC 端界面基于官方程序集改，官方原件更新后需要重新适配。
+- 右键菜单依赖 `HKCU\Software\Classes`，只对当前用户生效。
+
+---
+
+## 来源与许可
+
+**这个项目的代码不是从零写的**，来源必须说清楚：
+
+| 部分 | 来源 | 许可 |
+|---|---|---|
+| PC 端 | 华为官方「华为分享」Windows 客户端修改版 | 官方组件著作权归华为；本项目的改动沿用 PolyForm Noncommercial 1.0.0 |
+| 安卓端协议层 | 派生自 [HiShare](https://github.com/SoulLinkIly/HiShare) 1.8.6（作者 LCH） | PolyForm Noncommercial 1.0.0 |
+| 安卓端界面 / JNI 桥 | 本项目自写 | PolyForm Noncommercial 1.0.0 |
+| 安装器 | 本项目自写 | PolyForm Noncommercial 1.0.0 |
+
+**Required Notice：**
+
+```
+Required Notice: Copyright (c) 2026 LCH (https://github.com/SoulLinkIly/HiShare)
+```
+
+- 许可证原文：[`LICENSES/HiShare-LICENSE.txt`](LICENSES/HiShare-LICENSE.txt)
+- 逐项来源说明：[`NOTICE.md`](NOTICE.md)
+- 使用边界：[`LICENSE`](LICENSE)
+
+一句话：**个人、学习、研究、非营利——随便用；商业用途请先联系授权。**
+
+---
+
+## 致谢
+
+- **[LCH](https://github.com/SoulLinkIly/HiShare)** —— HiShare 作者。没有他整理出的协议实现，
+  安卓端无从谈起。这份工作值得被更多人看到。
+- **[PolyForm Project](https://polyformproject.org/)** —— 许可证文本。
+- **微软 / .NET Foundation** —— Windows App SDK、WinUI 3、.NET 运行时。
+- **Rust 生态的维护者们** —— `aes-gcm`、`rsa`、`sha2`、`serde_json` 等库。
+
+---
+
+<div align="center">
+
+**华为分享 · 修改版** 不是华为官方产品，与华为技术有限公司无隶属关系。
+
+</div>

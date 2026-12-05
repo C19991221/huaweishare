@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">华为分享</string>
+    <string name="send_to_pc">发送到电脑</string>
+    <string name="tab_receive">接收</string>
+    <string name="tab_send">发送</string>
+    <string name="tab_log">记录</string>
+    <string name="empty_peers">正在搜索同局域网设备…</string>
+    <string name="empty_peers_hint">确保电脑上「华为分享」已打开，且与本机连同一个 WiFi</string>
+    <string name="send_btn">发送</string>
+    <string name="send_pick">选择文件</string>
+    <string name="recv_dir">保存到</string>
+    <string name="status_ready">就绪</string>
+    <string name="status_wifi_off">未连上 WiFi</string>
+    <string name="cancel">取消</string>
+    <string name="close">关闭</string>
+    <string name="clear_log">清空</string>
+</resources>
