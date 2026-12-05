@@ -366,9 +366,64 @@ pub struct DiscoverySocket {
     socket: UdpSocket,
 }
 
+/// 建一个收发现广播的 UDP 套接字。
+///
+/// Windows 上没人跟 5684 抢，直接 bind 就行。
+#[cfg(windows)]
+fn bind_socket(port: u16) -> std::io::Result<UdpSocket> {
+    UdpSocket::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), port))
+}
+
+/// Android 上系统的「华为分享」服务常年占着 UDP 5684（实测 uid=1000），
+/// 直接 bind 必定 `Address already in use (os error 98)`，发现广播就彻底瘫了
+/// ——表现是主界面一直「正在搜索…」，电脑和鸿蒙设备两边都找不到这台手机。
+///
+/// 带 `SO_REUSEADDR` 才能在同一端口上再挂一个套接字：**广播包会同时投递给
+/// 所有复用该端口的套接字**，所以系统那份和我们的这份都能收到，互不影响
+/// （unicast 只会投给其中一个，但发现流程走的是广播，够用）。
+/// 注意只开 `SO_REUSEADDR`、不要开 `SO_REUSEPORT`：后者的端口冲突判定要求
+/// 双方都开，系统服务显然没开，加上反而会让 bind 失败。
+#[cfg(not(windows))]
+fn bind_socket(port: u16) -> std::io::Result<UdpSocket> {
+    use std::os::unix::io::FromRawFd;
+
+    unsafe {
+        let fd = libc::socket(libc::AF_INET, libc::SOCK_DGRAM, libc::IPPROTO_UDP);
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        let on: libc::c_int = 1;
+        libc::setsockopt(
+            fd,
+            libc::SOL_SOCKET,
+            libc::SO_REUSEADDR,
+            &on as *const libc::c_int as *const libc::c_void,
+            std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+        );
+
+        let addr = libc::sockaddr_in {
+            sin_family: libc::AF_INET as libc::sa_family_t,
+            sin_port: port.to_be(),
+            sin_addr: libc::in_addr { s_addr: 0 },
+            sin_zero: [0; 8],
+        };
+        let rc = libc::bind(
+            fd,
+            &addr as *const libc::sockaddr_in as *const libc::sockaddr,
+            std::mem::size_of::<libc::sockaddr_in>() as libc::socklen_t,
+        );
+        if rc < 0 {
+            let err = std::io::Error::last_os_error();
+            libc::close(fd);
+            return Err(err);
+        }
+        Ok(UdpSocket::from_raw_fd(fd))
+    }
+}
+
 impl DiscoverySocket {
     pub fn bind() -> Result<Self> {
-        let socket = UdpSocket::bind(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), PORT))
+        let socket = bind_socket(PORT)
             .map_err(|e| Error::Io(format!("绑定 0.0.0.0:{PORT} 失败: {e}")))?;
         socket
             .set_broadcast(true)
