@@ -73,21 +73,27 @@ function Find-Csc([string]$explicit, [string]$roslynVersion) {
         if (Test-Path $cand) { return $cand }
     }
 
-    # 3) 问 nuget 要
-    $nuget = Get-Command nuget -ErrorAction SilentlyContinue
-    if (-not $nuget) { throw "找不到 csc，也没有 nuget。请用 -Csc 指定 csc.exe 路径（例如 Roslyn 的 tools\roslyn\x\tasks\net472\csc.exe）" }
-
+    # 3) 直接从 nuget.org 下 Microsoft.Net.Compilers.Toolset（不需要装 nuget.exe）
     Write-Host "下载 Microsoft.Net.Compilers.Toolset $roslynVersion ..."
-    $pkgDir = Join-Path $cacheRoot 'pkg'
-    if (-not (Test-Path $pkgDir)) { New-Item -ItemType Directory -Path $pkgDir -Force | Out-Null }
-    Push-Location $pkgDir
+    if (-not (Test-Path $cacheRoot)) { New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null }
+    $nupkg = Join-Path $cacheRoot "toolset.$roslynVersion.nupkg"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    $url = "https://www.nuget.org/api/v2/package/Microsoft.Net.Compilers.Toolset/$roslynVersion"
     try {
-        & $nuget.Source install Microsoft.Net.Compilers.Toolset -Version $roslynVersion -OutputDirectory $cacheRoot -NonInteractive | Out-Host
-    } finally { Pop-Location }
+        Invoke-WebRequest -Uri $url -OutFile $nupkg -UseBasicParsing
+    } catch {
+        throw "下载 csc 失败：$($_.Exception.Message)`n请用 -Csc 指定 csc.exe 的完整路径。"
+    }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $dest = Join-Path $cacheRoot "Microsoft.Net.Compilers.Toolset.$roslynVersion"
+    if (-not (Test-Path $dest)) { New-Item -ItemType Directory -Path $dest -Force | Out-Null }
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($nupkg, $dest)
 
+    # 4) 解压后按已知布局找
     foreach ($cand in @(
-            (Join-Path $cacheRoot "Microsoft.Net.Compilers.Toolset.$roslynVersion\tasks\net472\csc.exe"),
-            (Join-Path $cacheRoot "Microsoft.Net.Compilers.Toolset.$roslynVersion\tools\roslyn\x\tasks\net472\csc.exe")
+            (Join-Path $dest "tasks\net472\csc.exe"),
+            (Join-Path $dest "tools\roslyn\x\tasks\net472\csc.exe"),
+            (Join-Path $dest "build\Microsoft.Net.Compilers.Toolset\tasks\net472\csc.exe")
         )) {
         if (Test-Path $cand) { return $cand }
     }
