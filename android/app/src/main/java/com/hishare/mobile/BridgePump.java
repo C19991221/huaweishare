@@ -118,6 +118,23 @@ final class BridgePump {
                 // 「某某要发 N 个文件」属于过程噪声，真正落盘的文件会单独记一条，
                 // 记这个只会把记录刷两遍。
                 break;
+            case "confirm":
+                // 有人在等我们答复。用户关掉「接收前先问我」就直接放行，
+                // 否则交给 Incoming 去弹窗 + 发通知。
+                if (Prefs.confirmReceive(app)) {
+                    Incoming.offer(app, e.text);
+                } else {
+                    Thread t = new Thread(() -> {
+                        try {
+                            NativeBridge.nativeAnswerIncoming(true);
+                        } catch (Throwable t2) {
+                            Log.w(TAG, "自动接收回写失败", t2);
+                        }
+                    }, "hishare-autoaccept");
+                    t.setDaemon(true);
+                    t.start();
+                }
+                break;
             default:
                 break;
         }

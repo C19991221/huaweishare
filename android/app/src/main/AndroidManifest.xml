@@ -75,5 +75,24 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <!--
+            接收确认：别人发文件过来时弹一个系统对话框样式的窗口。
+            excludeFromRecents + noHistory：这只是一个临时询问，不该留在
+            最近任务里，也不该被系统恢复。用对话框主题而不是 AppTheme。
+        -->
+        <activity
+            android:name=".ConfirmActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Material.Light.Dialog" />
+
+        <!-- 通知栏上的「同意 / 拒绝」按钮 -->
+        <receiver
+            android:name=".Incoming$AnswerReceiver"
+            android:exported="false" />
     </application>
 </manifest>

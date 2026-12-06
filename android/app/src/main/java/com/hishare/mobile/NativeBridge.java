@@ -78,6 +78,17 @@ final class NativeBridge {
 
     static native void nativeCancelRecv();
 
+    /**
+     * 对「有人要发文件给你」这件事给出裁决。
+     *
+     * <p>接收线程握手完成后会先发一条 {@code confirm} 事件（格式
+     * {@code 对端地址|文件数|总字节|对端名字}），然后阻塞等这个调用。
+     * 最多等 30 秒，超时按拒绝处理，对端会收到「对方拒绝了本次分享」。
+     *
+     * @param accept true 接收，false 拒绝
+     */
+    static native String nativeAnswerIncoming(boolean accept);
+
     /** 调试：当前注入的网卡。 */
     static native String nativeNics();
 }

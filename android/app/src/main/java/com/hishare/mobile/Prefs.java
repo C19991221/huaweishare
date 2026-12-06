@@ -8,6 +8,7 @@ final class Prefs {
     private static final String FILE = "hishare";
     private static final String KEY_APK_AUTO_INSTALL = "apk_auto_install";
     private static final String KEY_CLIP_TO_FILE = "clip_to_file";
+    private static final String KEY_CONFIRM_RECEIVE = "confirm_receive";
 
     private Prefs() {}
 
@@ -31,5 +32,18 @@ final class Prefs {
 
     static void setClipboardToFile(Context context, boolean on) {
         prefs(context).edit().putBoolean(KEY_CLIP_TO_FILE, on).apply();
+    }
+
+    /**
+     * 收到别人的分享时，是否先弹窗问一句再收。默认开。
+     *
+     * <p>关掉就回到老行为：谁连上就直接收，适合自己电脑固定往这台机器扔东西的场景。
+     */
+    static boolean confirmReceive(Context context) {
+        return prefs(context).getBoolean(KEY_CONFIRM_RECEIVE, true);
+    }
+
+    static void setConfirmReceive(Context context, boolean on) {
+        prefs(context).edit().putBoolean(KEY_CONFIRM_RECEIVE, on).apply();
     }
 }

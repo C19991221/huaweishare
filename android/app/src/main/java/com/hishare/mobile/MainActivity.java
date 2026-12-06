@@ -318,12 +318,29 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         clipTip.setTextColor(0xFF666666);
         box.addView(clipTip);
 
+        android.widget.CheckBox confirm = new android.widget.CheckBox(this);
+        confirm.setText("别人发文件过来时，先问我一句再收");
+        confirm.setTextSize(14);
+        confirm.setChecked(Prefs.confirmReceive(this));
+        LinearLayout.LayoutParams cfp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cfp.topMargin = (int) (16 * d);
+        box.addView(confirm, cfp);
+
+        TextView confirmTip = new TextView(this);
+        confirmTip.setText("会弹一个系统样式的窗口，写明对方是谁、几个文件、多大，"
+                + "可以点「接收」或「拒绝」。关掉就回到谁连上就直接收。");
+        confirmTip.setTextSize(12);
+        confirmTip.setTextColor(0xFF666666);
+        box.addView(confirmTip);
+
         new android.app.AlertDialog.Builder(this)
                 .setTitle("设置")
                 .setView(box)
                 .setPositiveButton("保存", (dialog, which) -> {
                     Prefs.setApkAutoInstall(this, apk.isChecked());
                     Prefs.setClipboardToFile(this, clip.isChecked());
+                    Prefs.setConfirmReceive(this, confirm.isChecked());
                     android.widget.Toast.makeText(this, "设置已保存",
                             android.widget.Toast.LENGTH_SHORT).show();
                 })

@@ -10,7 +10,7 @@
 use std::net::Ipv4Addr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use jni::objects::{JClass, JString};
@@ -37,6 +37,12 @@ struct State {
     discovery_started: AtomicBool,
     recv_started: AtomicBool,
     events: Mutex<Vec<String>>,
+    /// 本次会话的接收裁决。`None` = 还没问用户。
+    ///
+    /// 握手完成后先把它清成 `None` 再通知 Java，界面弹窗后调
+    /// `nativeAnswerIncoming(accept)` 写回 `Some(bool)`；
+    /// 没人应答（用户划掉通知 / 进程被杀）就一直等，直到超时按拒绝处理。
+    pending_answer: Arc<(Mutex<Option<bool>>, Condvar)>,
 }
 
 static STATE: OnceLock<State> = OnceLock::new();
@@ -109,7 +115,7 @@ fn parse_nic_rows(text: &str) -> Vec<(u32, u32)> {
         };
         // `Nic` 内部用「内存里就是网络字节序」的 u32 表示（与 Windows 的
         // `GetIpAddrTable.dwAddr` 一致），所以这里必须 `from_ne_bytes` 而不是
-        // `u32::from(ip)`——后者在小端机上会把 192.168.1.10 变成 29.5.168.192。
+        // `u32::from(ip)`——后者在小端机上会把 192.168.1.10 变成 10.1.168.192。
         out.push((
             u32::from_ne_bytes(ip.octets()),
             u32::from_ne_bytes(mask.octets()),
@@ -174,6 +180,7 @@ pub extern "system" fn Java_com_hishare_mobile_NativeBridge_nativeInit(
         discovery_started: AtomicBool::new(false),
         recv_started: AtomicBool::new(false),
         events: Mutex::new(Vec::new()),
+        pending_answer: Arc::new((Mutex::new(None), Condvar::new())),
     });
 
     json_reply(
@@ -298,6 +305,78 @@ pub extern "system" fn Java_com_hishare_mobile_NativeBridge_nativeStartDiscovery
         .name("hishare-discovery".into())
         .spawn(move || discovery_loop(identity, name))
         .ok();
+    json_reply(&mut env, json!({ "ok": true }))
+}
+
+/// 兼容旧名：把 `host:port` 里的 host 找对端显示名，找不到就用原串。
+fn peer_name(peer: &str) -> String {
+    let host = peer.rsplit_once(':').map(|(h, _)| h).unwrap_or(peer);
+    peers::name_for_host(host).unwrap_or_else(|| host.to_string())
+}
+
+/// 当前正在等谁答复。同一时刻只可能有一条接收会话，所以用一个全局状态就够。
+///
+/// 暂时只有接收一侧会问用户；发送侧如果想加「对端迟迟不回」的打断提示，
+/// 复用一个 `Outgoing` 分支即可。
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Watcher {
+    Incoming,
+}
+
+impl Watcher {
+    /// 只用来让编译器和读者都知道：这个参数此刻没有分支依赖。
+    fn _unused(self) {}
+}
+
+/// 发 `confirm` 事件**之前**调，清掉上一单可能残留的答复。
+///
+/// 顺序很重要：必须先清再发事件。反过来的话，用户手快在我方进入
+/// `wait_for_answer` 之前就点了按钮，那个答复会被这里清掉，然后一直等到超时。
+fn reset_answer() {
+    if let Some(st) = state() {
+        let (lock, _) = &*st.pending_answer;
+        if let Ok(mut slot) = lock.lock() {
+            *slot = None;
+        }
+    }
+}
+
+/// 等用户在界面上的裁决。
+///
+/// 返回 `Some(true)` 同意、`Some(false)` 拒绝、`None` 超时。
+fn wait_for_answer(_which: Watcher, timeout: Duration) -> Option<bool> {
+    let st = state()?;
+    let (lock, cv) = &*st.pending_answer;
+    let mut slot = lock.lock().ok()?;
+    let deadline = Instant::now() + timeout;
+    loop {
+        if let Some(v) = *slot {
+            *slot = None;
+            return Some(v);
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return None;
+        }
+        let (guard, _) = cv.wait_timeout(slot, left.min(Duration::from_millis(200))).ok()?;
+        slot = guard;
+    }
+}
+
+/// Java 侧点了「同意 / 拒绝」。
+#[no_mangle]
+pub extern "system" fn Java_com_hishare_mobile_NativeBridge_nativeAnswerIncoming(
+    mut env: JNIEnv,
+    _class: JClass,
+    accept: jint,
+) -> jstring {
+    if let Some(st) = state() {
+        let (lock, cv) = &*st.pending_answer;
+        if let Ok(mut slot) = lock.lock() {
+            *slot = Some(accept != 0);
+            cv.notify_all();
+        }
+    }
     json_reply(&mut env, json!({ "ok": true }))
 }
 
@@ -589,8 +668,51 @@ fn receive_loop(private: RsaPrivateKey, dest: PathBuf, name: String) {
                         session.total_bytes as f64 / 1048576.0
                     ),
                 );
-                // 轻量版不做二次确认：对端能连上就说明它已经被用户选中了。
-                session.accepted = true;
+
+                // 问了用户才收。`confirm` 事件带上这个会话的全部信息，
+                // Java 侧据此弹系统通知 / 对话框；用户点完调
+                // `nativeAnswerIncoming(true/false)` 回来。
+                reset_answer();
+                push_event(
+                    "confirm",
+                    &format!(
+                        "{}|{}|{}|{}",
+                        peer,
+                        session.file_count,
+                        session.total_bytes,
+                        peer_name(&peer),
+                    ),
+                );
+                let answer = wait_for_answer(Watcher::Incoming, Duration::from_secs(30));
+                match answer {
+                    Some(true) => {
+                        session.accepted = true;
+                    }
+                    Some(false) => {
+                        push_event("log", "你拒绝了这次分享");
+                        session.accepted = false;
+                        let _ = receive::run_session(
+                            &session,
+                            &mut channel,
+                            &dest,
+                            &name,
+                            Duration::from_secs(5),
+                        );
+                        return;
+                    }
+                    None => {
+                        push_event("log", "接收确认超时，已按拒绝处理");
+                        session.accepted = false;
+                        let _ = receive::run_session(
+                            &session,
+                            &mut channel,
+                            &dest,
+                            &name,
+                            Duration::from_secs(5),
+                        );
+                        return;
+                    }
+                }
                 receive::record_drained(&mut channel, &session, Vec::new());
 
                 match receive::run_session(
