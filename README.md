@@ -10,6 +10,7 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 [![Platform](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/C19991221/huaweishare)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://github.com/C19991221/huaweishare)
 [![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-orange)](LICENSES/HiShare-LICENSE.txt)
+[![Release](https://img.shields.io/github/v/release/C19991221/huaweishare?label=Release&color=2ea44f)](https://github.com/C19991221/huaweishare/releases)
 
 </div>
 
@@ -86,7 +87,7 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 - **系统要求**：Windows 10 1809 (17763) 或更高，x64
 - **不需要**单独装 .NET 运行时，安装包自带
 - 安装到 `%LOCALAPPDATA%\Programs\HuaweiShare`，不写系统目录
-- 静默安装：`HuaweiShare-Setup.exe /S`
+- 静默安装：`HuaweiShare-0.1.0-Setup.exe /S`
 - 卸载：设置 → 应用，或运行安装目录下的卸载入口
 
 首次启动会引导你装一次资源管理器右键菜单（可选）。装完后在任意文件上右键就能看到「华为分享」。
