@@ -1,10 +1,10 @@
 <div align="center">
 
-# 华为分享 · 修改版
+# 华为分享 · 第三方实现
 
 **让 Windows 与华为 / 鸿蒙设备之间传文件，回到它本该有的样子**
 
-PC 端在原版 Windows 客户端上修复与增强 · 安卓端基于 HiShare 协议层重写
+PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 
 [![Platform](https://img.shields.io/badge/Windows-10%201809%2B%20%7C%2011-0078D4?logo=windows)](https://github.com/C19991221/huaweishare)
 [![Platform](https://img.shields.io/badge/Android-5.0%2B-3DDC84?logo=android&logoColor=white)](https://github.com/C19991221/huaweishare)
@@ -18,18 +18,21 @@ PC 端在原版 Windows 客户端上修复与增强 · 安卓端基于 HiShare �
 ## 这是什么
 
 华为的「多屏协同 / 超级终端」把手机和电脑连在一起的能力，在 Windows 上一直缺一个称手的客户端。
-官方出过一个独立的「华为分享」Windows 版，能用，但毛病不少——设备列表会黏住不消失、右键菜单时灵时不灵、
-发送打到已经失效的端口、窗口没有最小化按钮……
+这个项目补上了这一块：Windows 与 Android 两端互通，走同一套协议。
 
 **这个项目做了两件事：**
 
-- **PC 端**：在原版 Windows 客户端上把这些问题一个个修掉，并把界面拉回 Windows 原生的样子。
+- **PC 端**：C# 界面与交互逻辑整套本仓库自写，界面拉回 Windows 原生的样子。
+  协议层用 [HiShare](https://github.com/SoulLinkIly/HiShare)（LCH）的 Rust 实现编译成 `hsharengine.dll`，
+  通过自写的 `hse_*` C ABI 封装接入。界面布局定义在自主编译的 `HuaweiShare.pri` 里，
+  仓库内没有保留 `.xaml` 源文件，所以布局本身无法从仓库重建，只能改 C# 侧的控件树与交互逻辑。
 - **安卓端**：把开源项目 [HiShare](https://github.com/SoulLinkIly/HiShare) 的 Rust 协议层移植到 Android，
   配一套自写的 Java 界面，让手机也能作为接收方参与进来。
 
 两端走的是同一套协议（TCP/UDP 5684），可以互发。
 
-> ⚠️ 这是**个人非商业项目**的修改版，不是华为官方产品，与华为没有任何隶属关系。
+> ⚠️ 这是**个人非商业项目**，不是华为官方产品，**不含任何华为的代码或二进制文件**，
+> 与华为没有任何隶属关系。实现思路受若干第三方独立项目启发。
 > 使用前请阅读 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
 
 ---
@@ -53,7 +56,7 @@ PC 端在原版 Windows 客户端上修复与增强 · 安卓端基于 HiShare �
 - 🔍 **局域网自动发现** —— 同一网段内自动找到对方，不需要配对码，不需要登录账号
 - 📤 **双向互传** —— 电脑发手机、手机发电脑，支持多文件队列
 - 📋 **传输记录** —— 每台设备的历史收发都留在本地，带时间、方向、文件数和结果
-- 🔒 **加密传输** —— 沿用官方协议的信道加密，文件不经过任何服务器
+- 🔒 **加密传输** —— 沿用社区整理出的协议信道加密，文件不经过任何服务器
 
 ### PC 端额外有
 
@@ -139,8 +142,9 @@ PC 端在原版 Windows 客户端上修复与增强 · 安卓端基于 HiShare �
 
 需要 .NET SDK 8.0 与 Windows App SDK 运行时。
 
-先装一份官方「华为分享」到默认位置（或用 `-AppDir` 指向任意一份运行时目录），
-编译时的引用都从那里取。
+先准备一份**运行时目录**（里面有 Windows App SDK / .NET 8 的托管程序集与
+`HuaweiShare.pri`），用 `-AppDir` 指向它；`build.ps1` 默认指向
+`%LOCALAPPDATA%\Programs\HuaweiShare`。编译时的引用都从那里取。
 
 ```powershell
 cd src
@@ -208,18 +212,19 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:Unin
 - **协议是逆向整理出来的**，不是华为公开的接口。华为若改动协议，两端都可能失效。
 - 目前只支持**同一局域网**。跨网段、跨 NAT 不通。
 - 安卓端只编了 `arm64-v8a`，32 位设备与 x86 模拟器装不上。
-- PC 端界面基于官方程序集改，官方原件更新后需要重新适配。
+- PC 端界面布局定义在自主编译的 `HuaweiShare.pri` 中、仓库未保留 `.xaml` 源文件，改布局需要重新生成 `.pri`。
 - 右键菜单依赖 `HKCU\Software\Classes`，只对当前用户生效。
 
 ---
 
 ## 来源与许可
 
-**这个项目的代码不是从零写的**，来源必须说清楚：
+**这个项目的代码不是全部从零写的**，来源必须说清楚：
 
 | 部分 | 来源 | 许可 |
 |---|---|---|
-| PC 端 | 华为官方「华为分享」Windows 客户端修改版 | 官方组件著作权归华为；本项目的改动沿用 PolyForm Noncommercial 1.0.0 |
+| PC 端界面与逻辑 | 本项目编写；布局定义在自主编译的 `HuaweiShare.pri` 中 | PolyForm Noncommercial 1.0.0 |
+| PC 端传输引擎 | 本项目以 HiShare 1.8.6 协议层编译的 Rust 动态库 + 自写 `hse_*` C ABI 封装 | PolyForm Noncommercial 1.0.0 |
 | 安卓端协议层 | 派生自 [HiShare](https://github.com/SoulLinkIly/HiShare) 1.8.6（作者 LCH） | PolyForm Noncommercial 1.0.0 |
 | 安卓端界面 / JNI 桥 | 本项目自写 | PolyForm Noncommercial 1.0.0 |
 | 安装器 | 本项目自写 | PolyForm Noncommercial 1.0.0 |
@@ -250,6 +255,7 @@ Required Notice: Copyright (c) 2026 LCH (https://github.com/SoulLinkIly/HiShare)
 
 <div align="center">
 
-**华为分享 · 修改版** 不是华为官方产品，与华为技术有限公司无隶属关系。
+**华为分享 · 第三方实现** 不是华为官方产品，与华为技术有限公司无隶属关系，
+也不包含任何华为的代码或二进制文件。
 
 </div>

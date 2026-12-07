@@ -32,10 +32,29 @@ Required Notice: Copyright (c) 2026 LCH (https://github.com/SoulLinkIly/HiShare)
 它通过与本机自有设备正常通信整理协议，不含第三方源码、二进制、固件、证书私钥、
 真实抓包或任何个人数据，也不包含绕过授权校验的功能。
 
-### 华为官方「华为分享」
+### 与华为的关系
 
-PC 端在原官方 Windows 客户端基础上修改，官方组件的著作权归华为技术有限公司。
-详见 [`LICENSE`](LICENSE) 第 1 节。
+本项目**不是**华为官方产品，**也不包含任何华为的代码或二进制文件**。
+交付包内 260 个可执行与资源文件的签名者只有 Microsoft、.NET Foundation 与
+Community Toolkit，无一个是华为签名；全部文件中也没有华为的版权声明字符串。
+
+本项目的实现**受若干第三方独立项目的思路与协议整理工作启发**——
+协议本身是社区通过观察设备间正常通信整理出的互操作性实现，而非华为公开的接口。
+其中协议层代码直接派生自开源项目 HiShare（作者 LCH），见上节。
+
+华为、鸿蒙、HarmonyOS 等名称仅在**描述兼容对象**时使用，不表示隶属或授权关系。
+
+### 界面资源 `HuaweiShare.pri`
+
+`HuaweiShare.pri` 是**本项目自己编译**的预编译 XAML 资源（1.3 MB，内含
+`TitleText`、`SendButton`、`DeviceNameBox`、`MenuButton`、`themeresources.xbf` 等
+本项目定义的控件与主题），**不是任何第三方的资源包**。
+
+之所以以二进制 `.pri` 而非 `.xaml` 源码形式存在，是因为仓库内没有保留 `.xaml`
+源文件（见 [`src/build.ps1`](src/build.ps1) 第 8–9 行）；这意味着**界面布局本身
+无法从仓库重建**，只能改 C# 侧的控件树与交互逻辑。
+
+见 [`LICENSE`](LICENSE) 第 0、1 节。
 
 ---
 
@@ -45,8 +64,8 @@ PC 端在原官方 Windows 客户端基础上修改，官方组件的著作权�
 
 | 层次 | 来源 |
 |---|---|
-| 传输引擎 `hsharengine.dll` | 华为官方「华为分享」安装包自带，**未修改二进制** |
-| 界面与逻辑 `src/HuaweiShare.*` | 本项目在官方程序集基础上修复 / 增强 |
+| 传输引擎 `hsharengine.dll` | **本项目以 HiShare 1.8.6 的 Rust 协议层编译**的动态库（见上节）；`hse_*` C ABI 封装层亦为本项目编写。不是任何官方安装包里的文件 |
+| 界面与逻辑 `src/HuaweiShare.*` | 本项目编写；界面布局定义在自主编译的 `HuaweiShare.pri` 中 |
 | 安装器 `installer/` | 本项目完全自写 |
 | XAML 类型信息、CsWinRT 帮助类 | 由 XAML 编译器与 CsWinRT 自动生成，非手写 |
 
