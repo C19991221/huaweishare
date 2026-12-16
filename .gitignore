@@ -12,6 +12,7 @@ out/
 *.pdb
 *.exe
 *.pri
+src/build.rsp
 
 # ---- 安卓 ----
 android/build/

@@ -46,6 +46,9 @@ public static class EnvironmentCheckService
 
 	private const string RuleName = "HuaweiShare 文件接收";
 
+	// UDP 发现走单独一条入站规则（旧版只有 TCP）；名字加后缀区分，删除时两条分别按名清。
+	private const string RuleNameUdp = RuleName + " UDP";
+
 	/// <summary>跑一遍全部检查。顺序按「最可能出问题」排。</summary>
 	public static List<CheckItem> Run()
 	{
@@ -333,9 +336,11 @@ public static class EnvironmentCheckService
 			}
 		}
 
-		/// <summary>找一条启用的、入站的、对本程序放行 TCP 的规则。</summary>
+		/// <summary>扫描启用的入站放行规则，分别确认 TCP/UDP 5684 是否都对本程序放行；旧版只加 TCP，缺任一协议即返回 false，避免一条 TCP 规则把 UDP 缺口掩盖成已放行。</summary>
 		private static bool FindAllowRule(Type type, object policy)
 		{
+			bool sawTcp = false;
+			bool sawUdp = false;
 			string exe;
 			try
 			{
@@ -388,7 +393,24 @@ public static class EnvironmentCheckService
 						{
 							continue;
 						}
-						return true;
+						int proto = GetInt(rt, rule, "Protocol");
+						string? ports = GetString(rt, rule, "LocalPorts");
+						bool allPorts = string.IsNullOrWhiteSpace(ports) || ports!.Trim() == "*";
+						bool portCovers = allPorts || ports == Port.ToString();
+						// 6=TCP 17=UDP 256=ANY(全协议程序规则)
+						if (proto == 256)
+						{
+							sawTcp = true;
+							sawUdp = true;
+						}
+						else if (portCovers && proto == 6)
+						{
+							sawTcp = true;
+						}
+						else if (portCovers && proto == 17)
+						{
+							sawUdp = true;
+						}
 					}
 					catch
 					{
@@ -402,7 +424,7 @@ public static class EnvironmentCheckService
 			catch
 			{
 			}
-			return false;
+			return sawTcp && sawUdp;
 		}
 
 		private static string? GetString(Type t, object o, string name)
@@ -470,9 +492,16 @@ public static class EnvironmentCheckService
 		{
 			return ex.Message;
 		}
-		// netsh 的过滤条件里不能有未转义的引号嵌套，用 program= 直接给路径。
-		string args = "advfirewall firewall add rule name=\"" + RuleName + "\" dir=in action=allow program=\"" + exe + "\" enable=yes profile=any protocol=TCP localport=" + Port;
-		if (!RunElevated("netsh.exe", args, out string output))
+		// 旧版只加 TCP；手机主动发起发现、或电脑开热点/多网卡时，还需要 UDP 5684 入站放行。
+		// 一次 UAC 提权跑一条 cmd /c 链：先按名字清掉旧规则（含旧的纯 TCP 规则），再分别加 TCP、UDP。
+		// delete 找不到规则会返回错误，但 cmd 的 & 会继续；先删后加也保证重复点击不堆重复规则。
+		string delTcp = "advfirewall firewall delete rule name=\"" + RuleName + "\"";
+		string delUdp = "advfirewall firewall delete rule name=\"" + RuleNameUdp + "\"";
+		string addTcp = "advfirewall firewall add rule name=\"" + RuleName + "\" dir=in action=allow program=\"" + exe + "\" enable=yes profile=any protocol=TCP localport=" + Port;
+		string addUdp = "advfirewall firewall add rule name=\"" + RuleNameUdp + "\" dir=in action=allow program=\"" + exe + "\" enable=yes profile=any protocol=UDP localport=" + Port;
+		// 首字符是 n(netsh) 不是引号，cmd /c 不会剥引号；& 在引号外，作为命令分隔符顺序执行。
+		string chain = "/c netsh " + delTcp + " & netsh " + delUdp + " & netsh " + addTcp + " & netsh " + addUdp;
+		if (!RunElevated("cmd.exe", chain, out string output))
 		{
 			return string.IsNullOrWhiteSpace(output) ? "需要管理员权限才能添加防火墙规则，操作被取消。" : output.Trim();
 		}

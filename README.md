@@ -87,7 +87,7 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 - **系统要求**：Windows 10 1809 (17763) 或更高，x64
 - **不需要**单独装 .NET 运行时，安装包自带
 - 安装到 `%LOCALAPPDATA%\Programs\HuaweiShare`，不写系统目录
-- 静默安装：`HuaweiShare-0.1.0-Setup.exe /S`
+- 静默安装：`HuaweiShare-0.2.0-Setup.exe /S`
 - 卸载：设置 → 应用，或运行安装目录下的卸载入口
 
 首次启动会引导你装一次资源管理器右键菜单（可选）。装完后在任意文件上右键就能看到「华为分享」。
@@ -172,15 +172,21 @@ cd src
 `installer/` 下三个文件，用 .NET Framework 自带的 `csc` 编译即可，没有第三方依赖：
 
 ```powershell
-# 安装器（Setup.exe，WinForms）
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:Setup.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.FileSystem.dll installer\Setup.cs
+# 安装器（Setup.exe，WinForms；payload.zip 与 Uninstall.exe 必须编进程序集资源）
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:HuaweiShare-0.2.0-Setup.exe `
+    /r:System.Windows.Forms.dll /r:System.Drawing.dll `
+    /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
+    /resource:payload.zip,payload.zip /resource:Uninstall.exe,Uninstall.exe `
+    installer\Setup.cs installer\Uninstaller.cs
 
 # 卸载器
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:Uninstall.exe /r:System.Windows.Forms.dll installer\Uninstaller.cs installer\UninstallMain.cs
 ```
 
-安装包的做法是把 `payload.zip`（整个运行时目录打成的 zip）追加到 `Setup.exe` 末尾，
-程序启动时从自身尾部读回来解压到 `%LOCALAPPDATA%\Programs\HuaweiShare`。
+安装包的做法是把 `payload.zip`（整个运行时目录打成的 zip）用 `/resource:` 嵌进
+安装器程序集，程序启动时通过 `Assembly.GetManifestResourceStream("payload.zip")`
+读出并解压到 `%LOCALAPPDATA%\Programs\HuaweiShare`。不要把 payload 只追加到 exe 末尾，
+那样不会成为 manifest resource，安装时会报「安装包内容缺失（payload）」。
 仓库不放 payload，需要自行从运行时目录打包。
 
 ### 安卓端

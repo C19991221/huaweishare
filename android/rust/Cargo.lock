@@ -200,6 +200,7 @@ dependencies = [
  "base64",
  "generic-array",
  "hmac",
+ "libc",
  "rand",
  "rsa",
  "serde_json",
@@ -210,7 +211,7 @@ dependencies = [
 
 [[package]]
 name = "hishare-mobile"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hishare",
  "jni",

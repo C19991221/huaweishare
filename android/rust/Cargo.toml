@@ -1,6 +1,6 @@
 [package]
 name = "hishare-mobile"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "HiShare 华为分享协议 —— Android 端 JNI 封装"
 license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
