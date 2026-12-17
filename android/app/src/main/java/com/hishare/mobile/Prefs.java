@@ -12,6 +12,8 @@ final class Prefs {
     private static final String KEY_KEEP_ALIVE = "keep_alive";
     private static final String KEY_OVERLAY_CONFIRM = "overlay_confirm";
     private static final String KEY_ROOT_ASKED = "root_asked";
+    private static final String KEY_DEFAULT_SEND_HOST = "default_send_host";
+    private static final String KEY_DEFAULT_SEND_NAME = "default_send_name";
 
     private Prefs() {}
 
@@ -78,5 +80,25 @@ final class Prefs {
 
     static void setRootAsked(Context context, boolean on) {
         prefs(context).edit().putBoolean(KEY_ROOT_ASKED, on).apply();
+    }
+
+    /** 默认发送设备的地址；空表示不指定，发送时自动选第一台在线设备。 */
+    static String defaultSendHost(Context context) {
+        return prefs(context).getString(KEY_DEFAULT_SEND_HOST, "");
+    }
+
+    static String defaultSendName(Context context) {
+        return prefs(context).getString(KEY_DEFAULT_SEND_NAME, "");
+    }
+
+    static void setDefaultSendDevice(Context context, String host, String name) {
+        prefs(context).edit()
+                .putString(KEY_DEFAULT_SEND_HOST, host == null ? "" : host)
+                .putString(KEY_DEFAULT_SEND_NAME, name == null ? "" : name)
+                .apply();
+    }
+
+    static void clearDefaultSendDevice(Context context) {
+        setDefaultSendDevice(context, "", "");
     }
 }

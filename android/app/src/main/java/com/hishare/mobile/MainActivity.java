@@ -581,6 +581,34 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         overlayTip.setTextColor(0xFF666666);
         box.addView(overlayTip);
 
+        final String[] chosenHost = {Prefs.defaultSendHost(this)};
+        final String[] chosenName = {Prefs.defaultSendName(this)};
+
+        LinearLayout.LayoutParams dslp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dslp.topMargin = dp(16);
+
+        final TextView defaultSendView = new TextView(this);
+        defaultSendView.setTextSize(13);
+        defaultSendView.setTextColor(0xFF333B48);
+        updateDefaultSendLabel(defaultSendView, chosenHost[0], chosenName[0]);
+        box.addView(defaultSendView, dslp);
+
+        TextView defaultSendBtn = chip("选择默认发送设备", R.drawable.bg_button_secondary,
+                0xFF0B4FBF, 14);
+        LinearLayout.LayoutParams dsblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dsblp.topMargin = dp(8);
+        defaultSendBtn.setOnClickListener(v -> showDefaultSendPicker(
+                defaultSendView, chosenHost, chosenName));
+        box.addView(defaultSendBtn, dsblp);
+
+        TextView defaultSendTip = new TextView(this);
+        defaultSendTip.setText("手机分享文件时优先发到这台设备；它在离线状态时会自动改用其他在线设备。");
+        defaultSendTip.setTextSize(12);
+        defaultSendTip.setTextColor(0xFF666666);
+        box.addView(defaultSendTip);
+
         ScrollView sv = new ScrollView(this);
         sv.addView(box);
 
@@ -594,13 +622,62 @@ public class MainActivity extends Activity implements BridgePump.Listener {
                     boolean wasKeep = Prefs.keepAlive(this);
                     Prefs.setKeepAlive(this, keepAlive.isChecked());
                     Prefs.setOverlayConfirm(this, overlay.isChecked());
+                    Prefs.setDefaultSendDevice(this, chosenHost[0], chosenName[0]);
                     if (keepAlive.isChecked() && !wasKeep) {
                         startKeepAliveService();
                     } else if (!keepAlive.isChecked() && wasKeep) {
                         stopKeepAliveService();
                     }
                     refreshPermissionChips();
+                    lastPeerSig = "";
                     toast("设置已保存");
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void updateDefaultSendLabel(TextView view, String host, String name) {
+        if (host == null || host.isEmpty()) {
+            view.setText("默认发送设备：自动（第一台在线设备）");
+        } else {
+            String label = name == null || name.isEmpty() ? host : name + "（" + host + "）";
+            view.setText("默认发送设备：" + label);
+        }
+    }
+
+    /** 在已发现的在线设备里指定默认发送目标，或恢复为自动。 */
+    private void showDefaultSendPicker(TextView label, String[] chosenHost, String[] chosenName) {
+        final List<Bridge.Peer> candidates = new ArrayList<>();
+        for (Bridge.Peer p : peers) {
+            if (p.online && p.accepts && p.port > 0) {
+                candidates.add(p);
+            }
+        }
+        final String[] labels = new String[candidates.size() + 1];
+        labels[0] = "自动（第一台在线设备）";
+        for (int i = 0; i < candidates.size(); i++) {
+            Bridge.Peer p = candidates.get(i);
+            String text = p.name;
+            if (text == null || text.isEmpty()) {
+                text = p.host;
+            }
+            if (text == null || text.isEmpty()) {
+                text = "未命名设备";
+            }
+            labels[i + 1] = text + "（" + p.host + "）";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("默认发送设备")
+                .setItems(labels, (dialog, which) -> {
+                    if (which == 0) {
+                        chosenHost[0] = "";
+                        chosenName[0] = "";
+                    } else {
+                        Bridge.Peer p = candidates.get(which - 1);
+                        chosenHost[0] = p.host;
+                        chosenName[0] = p.name;
+                    }
+                    updateDefaultSendLabel(label, chosenHost[0], chosenName[0]);
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -724,6 +801,14 @@ public class MainActivity extends Activity implements BridgePump.Listener {
     }
 
     private Bridge.Peer firstTarget() {
+        String preferredHost = Prefs.defaultSendHost(this);
+        if (preferredHost != null && !preferredHost.isEmpty()) {
+            for (Bridge.Peer p : peers) {
+                if (p.online && p.accepts && p.port > 0 && preferredHost.equals(p.host)) {
+                    return p;
+                }
+            }
+        }
         for (Bridge.Peer p : peers) {
             if (p.online && p.accepts && p.port > 0) {
                 return p;
@@ -797,7 +882,9 @@ public class MainActivity extends Activity implements BridgePump.Listener {
             texts.setOrientation(LinearLayout.VERTICAL);
 
             TextView name = new TextView(this);
-            name.setText(p.name);
+            boolean isDefault = !Prefs.defaultSendHost(this).isEmpty()
+                    && Prefs.defaultSendHost(this).equals(p.host);
+            name.setText(isDefault ? p.name + "（默认）" : p.name);
             name.setTextSize(16);
             name.setTypeface(null, Typeface.BOLD);
             name.setTextColor(p.online ? 0xFF101418 : 0xFF888888);

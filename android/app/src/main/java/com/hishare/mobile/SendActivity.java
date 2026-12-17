@@ -183,20 +183,33 @@ public class SendActivity extends Activity {
 
     /** 轮询 8 秒找一台在线且能接收的设备。 */
     private Bridge.Peer waitForTarget(long millis) {
-        long deadline = System.currentTimeMillis() + millis;
+        long start = System.currentTimeMillis();
+        long deadline = start + millis;
+        String preferredHost = Prefs.defaultSendHost(this);
+        long preferredDeadline = start + Math.min(millis, 2500);
+        Bridge.Peer fallback = null;
         while (System.currentTimeMillis() < deadline) {
             for (Bridge.Peer p : Bridge.peers()) {
                 if (p.online && p.accepts && p.port > 0) {
-                    return p;
+                    if (preferredHost != null && !preferredHost.isEmpty()
+                            && preferredHost.equals(p.host)) {
+                        return p;
+                    }
+                    if (fallback == null) {
+                        fallback = p;
+                    }
                 }
+            }
+            if (fallback != null && System.currentTimeMillis() >= preferredDeadline) {
+                return fallback;
             }
             try {
                 Thread.sleep(400);
             } catch (InterruptedException e) {
-                return null;
+                return fallback;
             }
         }
-        return null;
+        return fallback;
     }
 
     /** 等指定 IP 出现（不要求 accepts，方便测非华为端）。 */

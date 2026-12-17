@@ -74,6 +74,7 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 ### 安卓端额外有
 
 - 📲 **作为接收方** —— 手机开着页面就能被电脑发现并接收文件
+- 🎯 **默认发送设备** —— 设置里指定优先发送到哪台设备；它离线时自动改用其他在线设备，首页卡片上会标注「（默认）」
 - 🪟 **悬浮窗接收确认** —— 授予悬浮窗权限后，无论停在哪个界面，收到文件都直接弹确认卡片（发送方 / 文件数 / 总大小 / 接收·拒绝），30 秒不答按拒绝；无权限自动退回弹窗 + 通知
 - 📌 **常驻后台** —— 前台服务保活并常驻通知栏，息屏也能收
 - 🛠 **权限与更新** —— 首页「权限管理 · 悬浮窗 / Root / 检查更新」，支持检查 GitHub Release 新版本
@@ -89,7 +90,7 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 
 下载 **[HuaweiShare-0.3.0-Setup.exe](https://github.com/C19991221/huaweishare/releases/download/v0.3.0/HuaweiShare-0.3.0-Setup.exe)**（72,195,584 字节，MD5 `CF46EA1333C3F0E947B2C808DA211A76`），双击安装。
 
-> 0.3.1 只更新了 Android 端；Windows 安装包仍是 0.3.0（也见 [v0.3.0 Release](https://github.com/C19991221/huaweishare/releases/tag/v0.3.0)）。
+> 0.3.2 只更新了 Android 端；Windows 安装包仍是 0.3.0（也见 [v0.3.0 Release](https://github.com/C19991221/huaweishare/releases/tag/v0.3.0)）。
 
 - **系统要求**：Windows 10 1809 (17763) 或更高，x64
 - **不需要**单独装 .NET 运行时，安装包自带
@@ -101,7 +102,7 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 
 ### 安卓端
 
-下载 **[HuaweiShare-0.3.1-android.apk](https://github.com/C19991221/huaweishare/releases/download/v0.3.1/HuaweiShare-0.3.1-android.apk)**（699,348 字节，MD5 `ABF9DC617F57D4F75E68CA6DAE59EFEF`），拷到手机点开安装。
+下载 **[HuaweiShare-0.3.2-android.apk](https://github.com/C19991221/huaweishare/releases/download/v0.3.2/HuaweiShare-0.3.2-android.apk)**（703,444 字节，MD5 `5AB4FF4DF37EAF379B75226B0144149A`），拷到手机点开安装。
 
 - **系统要求**：Android 5.0 (API 21) 或更高，arm64-v8a
 - 首次打开会请求通知权限（建议允许，否则收完文件没有提示）；接收文件不需要存储权限
@@ -113,7 +114,7 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 
 1. **两端都打开程序**，电脑端主界面会列出发现的设备，手机端会显示「在线设备 N 台」。
 2. **电脑 → 手机**：主界面选文件 → 点设备 → 发送；或者右键文件 →「华为分享 ▸ 发给 XXX」。
-3. **手机 → 电脑**：手机端点「点这里发送文件」，选文件、选电脑、发。
+3. **手机 → 电脑**：手机端点「点这里发送文件」，选文件、选电脑、发。也可以在「设置 → 选择默认发送设备」里指定首选电脑，之后手机分享时会优先发到它（离线时自动改用其他在线设备）。
 4. 传完的记录在「传输记录」里，两端都有。
 
 > 如果互相看不到：先确认在同一网段（`ipconfig` 看电脑 IP，手机 Wi-Fi 详情看 IP，前三段要一样），
