@@ -40,9 +40,11 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 
 ## 截图
 
-| PC 端主界面 | 安卓端 |
-|---|---|
-| ![PC](docs/screenshots/pc-main.png) | ![Android](docs/screenshots/android-main.png) |
+<div align="center">
+<img src="docs/screenshots/pc-main.png" width="520" alt="PC 端主界面">
+<img src="docs/screenshots/android-main.png" width="300" alt="安卓端主界面">
+<img src="docs/screenshots/android-settings.png" width="300" alt="安卓端设置">
+</div>
 
 <div align="center">
 <img src="docs/screenshots/android-icons.png" width="720" alt="安卓端设备图标">
@@ -72,6 +74,9 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 ### 安卓端额外有
 
 - 📲 **作为接收方** —— 手机开着页面就能被电脑发现并接收文件
+- 🪟 **悬浮窗接收确认** —— 授予悬浮窗权限后，无论停在哪个界面，收到文件都直接弹确认卡片（发送方 / 文件数 / 总大小 / 接收·拒绝），30 秒不答按拒绝；无权限自动退回弹窗 + 通知
+- 📌 **常驻后台** —— 前台服务保活并常驻通知栏，息屏也能收
+- 🛠 **权限与更新** —— 首页「权限管理 · 悬浮窗 / Root / 检查更新」，支持检查 GitHub Release 新版本
 - 🎨 **自绘设备图标** —— 电脑 / 手机 / 平板 / 未知四类，矢量绘制，深色模式自适应
 - 📜 **可滚动传输记录** —— 记录多了能上下翻，最新一条始终在底部
 - 🔗 **分享入口** —— 从别的 App 分享文件时可以直接选「华为分享」发出去
@@ -82,7 +87,9 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 
 ### PC 端
 
-从 [Releases](https://github.com/C19991221/huaweishare/releases) 下载安装包，双击安装。
+下载 **[HuaweiShare-0.3.0-Setup.exe](https://github.com/C19991221/huaweishare/releases/download/v0.3.0/HuaweiShare-0.3.0-Setup.exe)**（72,195,584 字节，MD5 `CF46EA1333C3F0E947B2C808DA211A76`），双击安装。
+
+> 0.3.1 只更新了 Android 端；Windows 安装包仍是 0.3.0（也见 [v0.3.0 Release](https://github.com/C19991221/huaweishare/releases/tag/v0.3.0)）。
 
 - **系统要求**：Windows 10 1809 (17763) 或更高，x64
 - **不需要**单独装 .NET 运行时，安装包自带
@@ -94,10 +101,10 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 
 ### 安卓端
 
-从 [Releases](https://github.com/C19991221/huaweishare/releases) 下载 APK 直接安装。
+下载 **[HuaweiShare-0.3.1-android.apk](https://github.com/C19991221/huaweishare/releases/download/v0.3.1/HuaweiShare-0.3.1-android.apk)**（699,348 字节，MD5 `ABF9DC617F57D4F75E68CA6DAE59EFEF`），拷到手机点开安装。
 
 - **系统要求**：Android 5.0 (API 21) 或更高，arm64-v8a
-- 首次打开需要授予「附近设备 / 本地网络」与「存储」权限
+- 首次打开会请求通知权限（建议允许，否则收完文件没有提示）；接收文件不需要存储权限
 - 手机与电脑需在**同一局域网**（同一路由器，或电脑开热点让手机连）
 
 ---
