@@ -636,20 +636,41 @@ public class MainActivity extends Activity implements BridgePump.Listener {
 
     /** 跳到公共「下载/Huawei Share」，让用户马上看到刚收的文件。 */
     private void openDownloadFolder() {
+        Uri folder = Uri.parse("content://com.android.externalstorage.documents/document/"
+                + "primary%3ADownload%2FHuawei%20Share");
+        // 目录 URI 的标准 MIME 是 vnd.android.document/directory。以前的 resource/folder
+        // 会让某些 ROM 把目录交给短信/云音乐等碰巧声明了该类型的应用；这里优先点名系统文件管理器。
+        String[] fileManagers = {
+                "com.google.android.documentsui",
+                "com.android.documentsui"
+        };
+        for (String pkg : fileManagers) {
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setPackage(pkg);
+                i.setDataAndType(folder, "vnd.android.document/directory");
+                i.addCategory(Intent.CATEGORY_DEFAULT);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                startActivity(i);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
         try {
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setType("resource/folder");
-            i.setData(Uri.parse("content://com.android.externalstorage.documents/document/"
-                    + "primary%3ADownload%2FHuawei%20Share"));
+            i.setDataAndType(folder, "vnd.android.document/directory");
+            i.addCategory(Intent.CATEGORY_DEFAULT);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(i);
-        } catch (Exception e) {
-            // 有些 ROM 没有支持该 MIME 的文件管理器，退回系统文件选择器。
-            try {
-                startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS));
-            } catch (Exception ignored) {
-                Toast.makeText(this,
-                        "文件在「下载/Huawei Share」", Toast.LENGTH_LONG).show();
-            }
+            return;
+        } catch (Exception ignored) {
+        }
+        // 最后退回下载列表。
+        try {
+            startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS));
+        } catch (Exception ignored) {
+            Toast.makeText(this,
+                    "文件在「下载/Huawei Share」", Toast.LENGTH_LONG).show();
         }
     }
 

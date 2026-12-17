@@ -112,8 +112,8 @@ $unsigned = Join-Path $work "unsigned.apk"
     --java $genDir `
     --min-sdk-version 21 `
     --target-sdk-version 31 `
-    --version-code 3 `
-    --version-name "0.3.0" `
+    --version-code 4 `
+    --version-name "0.3.1" `
     $flatZip
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link 失败" }
 
@@ -188,3 +188,4 @@ if ($LASTEXITCODE -ne 0) { throw "签名校验失败" }
 Write-Host ""
 Write-Host ("产物: {0}  ({1:N2} MB)" -f $outApk, ((Get-Item $outApk).Length / 1MB)) -ForegroundColor Green
 (Get-FileHash $outApk -Algorithm MD5).Hash
+
