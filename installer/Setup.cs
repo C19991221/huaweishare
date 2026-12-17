@@ -14,7 +14,7 @@ namespace HuaweiShareSetup
     internal static class Program
     {
         private const string AppTitle = "华为分享 HuaweiShare";
-        private const string AppVersion = "0.2.0";
+        private const string AppVersion = "0.3.0";
         private const string ExeName = "HuaweiShare.exe";
         private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\HuaweiShare";
         private const string PayloadResource = "payload.zip";
@@ -340,4 +340,3 @@ namespace HuaweiShareSetup
         }
     }
 }
-

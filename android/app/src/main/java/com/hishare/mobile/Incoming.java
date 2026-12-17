@@ -73,6 +73,12 @@ final class Incoming {
         }
         Log.i(TAG, "收到确认请求 #" + id + " " + name + " " + count + " 个文件");
 
+        // 悬浮窗优先：有权限且开关打开时，不管当前在哪个界面都能直接弹确认。
+        if (Prefs.overlayConfirm(app) && OverlayPrompt.showIncoming(app, id, name, count, bytes)) {
+            Log.i(TAG, "已用全局悬浮窗显示确认 #" + id);
+            return;
+        }
+
         // 通知是兜底，先发：即使下面拉界面被系统拦了，用户仍能从这里答复。
         showNotification(app, id, peer, name, count, bytes);
 
@@ -103,6 +109,7 @@ final class Incoming {
             pendingId = 0;
         }
         cancelNotification(app, id);
+        OverlayPrompt.dismissIncoming(id);
         final boolean ok = accept;
         Thread t = new Thread(() -> {
             try {

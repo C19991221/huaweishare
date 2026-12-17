@@ -1,20 +1,24 @@
 package com.hishare.mobile;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,7 +27,7 @@ import java.util.List;
  * 主界面。刻意不用 AppCompat / RecyclerView / Compose：
  * 只用平台控件，APK 才能压到几百 KB。
  *
- * <p>三段式：顶部状态 + 设备列表（点设备发送）+ 传输记录。
+ * <p>顶部渐变状态区 + 功能卡（后台常驻 / 悬浮窗 / Root）+ 设备列表 + 传输记录。
  * 事件处理在 {@link BridgePump} 里，界面只负责显示。
  */
 public class MainActivity extends Activity implements BridgePump.Listener {
@@ -35,6 +39,10 @@ public class MainActivity extends Activity implements BridgePump.Listener {
     private TextView statusView;
     private TextView hintView;
     private TextView nameView;
+    private TextView keepAliveChip;
+    private TextView overlayChip;
+    private TextView rootChip;
+    private TextView versionPill;
     private LinearLayout peerList;
     private TextView historyView;
     /** 传输记录的纵向滚动容器（外层还有一个横向的，管长行）。 */
@@ -44,18 +52,29 @@ public class MainActivity extends Activity implements BridgePump.Listener {
     private String lastHistorySig = "";
 
     private Bridge.Peer pendingTarget;
+    private float density;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        density = getResources().getDisplayMetrics().density;
         buildUi();
         ShareCore.bootstrap(this);
-        startKeepAliveService(new Intent(this, ShareService.class));
+        if (Prefs.keepAlive(this)) {
+            startKeepAliveService();
+        }
         BridgePump.start(this);
+        // 启动时探测一次 root（首次会弹 Magisk / KernelSU 授权框，之后系统记住）。
+        RootUtil.requestAsync(this, granted -> refreshPermissionChips());
+        // 启动后静默查一次更新，有新版本用全局悬浮窗提示（无权限走通知）。
+        UpdateChecker.checkAsync(this, false, (r, manual) -> {
+            UpdateChecker.promptIfNeeded(this, r, manual);
+        });
     }
 
-    private void startKeepAliveService(Intent intent) {
+    private void startKeepAliveService() {
         try {
+            Intent intent = new Intent(this, ShareService.class);
             if (android.os.Build.VERSION.SDK_INT >= 26) {
                 startForegroundService(intent);
             } else {
@@ -67,12 +86,21 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         }
     }
 
+    private void stopKeepAliveService() {
+        try {
+            stopService(new Intent(this, ShareService.class));
+        } catch (Exception ignored) {
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         BridgePump.setListener(this);
         ShareCore.refreshNics(this);
         renderHistory();
+        refreshPermissionChips();
+        updateStatus();
         // 注意：这里绝不能自己调 Bridge.poll()——事件队列是单消费者，
         // 界面把事件取走就轮不到 BridgePump 去发布文件了。
         // 泵每 500ms 推一次快照，够快了。
@@ -84,77 +112,63 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         BridgePump.setListener(null);
     }
 
+    private int dp(float v) {
+        return (int) (v * density + 0.5f);
+    }
+
+    private TextView chip(String text, int bgRes, int textColor, int textSize) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(textSize);
+        tv.setTextColor(textColor);
+        tv.setGravity(Gravity.CENTER);
+        tv.setBackgroundResource(bgRes);
+        tv.setPadding(dp(12), dp(7), dp(12), dp(7));
+        return tv;
+    }
+
     private void buildUi() {
-        float d = getResources().getDisplayMetrics().density;
-        int pad = (int) (16 * d);
+        int pad = dp(16);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFFF5F6F8);
+        root.setBackgroundColor(0xFFF3F5F9);
 
+        // ---------- 顶部渐变区 ----------
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
-        header.setBackgroundColor(0xFF1F6FEB);
-        header.setPadding(pad, pad, pad, pad);
+        header.setBackgroundResource(R.drawable.bg_header);
+        header.setPadding(pad, dp(20), pad, dp(24));
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView title = new TextView(this);
         title.setText("华为分享");
         title.setTextColor(0xFFFFFFFF);
         title.setTextSize(22);
-        header.addView(title);
+        title.setTypeface(null, Typeface.BOLD);
+        titleRow.addView(title, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        versionPill = chip("v" + UpdateChecker.currentVersion(this),
+                R.drawable.bg_header_pill, 0xFFEAF2FF, 11);
+        titleRow.addView(versionPill);
+
+        header.addView(titleRow);
 
         statusView = new TextView(this);
-        statusView.setTextColor(0xFFD7E6FF);
+        statusView.setTextColor(0xFFDCE9FF);
         statusView.setTextSize(13);
         statusView.setText("正在启动…");
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = (int) (4 * d);
+        slp.topMargin = dp(6);
         header.addView(statusView, slp);
         root.addView(header);
 
-        TextView listTitle = new TextView(this);
-        listTitle.setText("附近的设备");
-        listTitle.setTextSize(14);
-        listTitle.setPadding(pad, pad, pad, (int) (4 * d));
-        root.addView(listTitle);
-
-        // 设置行：改本机名字（对端看到的名字）+ 手动扫描。
-        LinearLayout tools = new LinearLayout(this);
-        tools.setOrientation(LinearLayout.HORIZONTAL);
-        tools.setPadding(pad, 0, (int) (10 * d), (int) (6 * d));
-
-        Button rename = new Button(this);
-        rename.setText("本机名字");
-        rename.setAllCaps(false);
-        rename.setTextSize(13);
-        rename.setOnClickListener(v -> showRenameDialog());
-        tools.addView(rename);
-
-        Button scan = new Button(this);
-        scan.setText("扫描设备");
-        scan.setAllCaps(false);
-        scan.setTextSize(13);
-        scan.setOnClickListener(v -> doScan());
-        tools.addView(scan);
-
-        Button settings = new Button(this);
-        settings.setText("设置");
-        settings.setAllCaps(false);
-        settings.setTextSize(13);
-        settings.setOnClickListener(v -> showSettingsDialog());
-        tools.addView(settings);
-
-        root.addView(tools);
-
-        TextView deviceNameView = new TextView(this);
-        deviceNameView.setTextSize(12);
-        deviceNameView.setTextColor(0xFF666666);
-        deviceNameView.setPadding(pad, 0, pad, (int) (4 * d));
-        deviceNameView.setText("本机名字：" + ShareCore.deviceName());
-        root.addView(deviceNameView);
-        nameView = deviceNameView;
-
+        // ---------- 中部滚动内容 ----------
         ScrollView scroll = new ScrollView(this);
         LinearLayout.LayoutParams scp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
@@ -162,8 +176,98 @@ public class MainActivity extends Activity implements BridgePump.Listener {
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(14), 0, dp(14), dp(10));
         scroll.addView(body, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // 功能状态卡片：点一下进入「权限与更新」
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_status_card);
+        card.setPadding(pad, dp(14), pad, dp(14));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.topMargin = -(dp(14));
+        body.addView(card, cardLp);
+
+        LinearLayout chipRow = new LinearLayout(this);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        keepAliveChip = chip("常驻：…", R.drawable.bg_pill, 0xFF0B4FBF, 11);
+        chipRow.addView(keepAliveChip, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        overlayChip = chip("悬浮窗：…", R.drawable.bg_pill, 0xFF0B4FBF, 11);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        clp.setMarginStart(dp(6));
+        chipRow.addView(overlayChip, clp);
+
+        rootChip = chip("Root：…", R.drawable.bg_pill, 0xFF0B4FBF, 11);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        rlp.setMarginStart(dp(6));
+        chipRow.addView(rootChip, rlp);
+
+        card.addView(chipRow);
+
+        TextView manage = new TextView(this);
+        manage.setText("权限管理 · 悬浮窗 / Root / 检查更新  ›");
+        manage.setTextSize(12);
+        manage.setTextColor(0xFF5B6B82);
+        manage.setPadding(0, dp(10), 0, 0);
+        card.addView(manage);
+
+        card.setOnClickListener(v -> showPermissionsDialog());
+
+
+        // 工具行：改名 / 扫描 / 设置
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(12);
+        body.addView(tools, tlp);
+
+        TextView rename = chip("本机名字", R.drawable.bg_button_secondary, 0xFF0B4FBF, 13);
+        rename.setOnClickListener(v -> showRenameDialog());
+        tools.addView(rename, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView scan = chip("扫描设备", R.drawable.bg_button_secondary, 0xFF0B4FBF, 13);
+        LinearLayout.LayoutParams slp2 = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        slp2.setMarginStart(dp(8));
+        scan.setOnClickListener(v -> doScan());
+        tools.addView(scan, slp2);
+
+        TextView settings = chip("设置", R.drawable.bg_button_secondary, 0xFF0B4FBF, 13);
+        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        stp.setMarginStart(dp(8));
+        settings.setOnClickListener(v -> showSettingsDialog());
+        tools.addView(settings, stp);
+
+        nameView = new TextView(this);
+        nameView.setTextSize(12);
+        nameView.setTextColor(0xFF7A8699);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nlp.topMargin = dp(10);
+        nameView.setPadding(dp(4), 0, 0, 0);
+        nameView.setText("本机名字：" + ShareCore.deviceName());
+        body.addView(nameView, nlp);
+
+        TextView listTitle = new TextView(this);
+        listTitle.setText("附近的设备");
+        listTitle.setTextSize(14);
+        listTitle.setTypeface(null, Typeface.BOLD);
+        listTitle.setTextColor(0xFF1B2430);
+        LinearLayout.LayoutParams ltlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ltlp.topMargin = dp(16);
+        body.addView(listTitle, ltlp);
 
         peerList = new LinearLayout(this);
         peerList.setOrientation(LinearLayout.VERTICAL);
@@ -172,15 +276,20 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         hintView = new TextView(this);
         hintView.setText("正在搜索同局域网设备…\n确保电脑端「华为分享」已打开，并连同一个 WiFi");
         hintView.setTextSize(13);
+        hintView.setTextColor(0xFF8A93A0);
         hintView.setGravity(Gravity.CENTER);
-        hintView.setPadding(pad, (int) (32 * d), pad, pad);
+        hintView.setPadding(pad, dp(30), pad, pad);
         body.addView(hintView);
 
         TextView histTitle = new TextView(this);
         histTitle.setText("传输记录");
         histTitle.setTextSize(14);
-        histTitle.setPadding(pad, pad, pad, (int) (4 * d));
-        root.addView(histTitle);
+        histTitle.setTypeface(null, Typeface.BOLD);
+        histTitle.setTextColor(0xFF1B2430);
+        LinearLayout.LayoutParams htlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        htlp.topMargin = dp(10);
+        body.addView(histTitle, htlp);
 
         // 传输记录一条一行，行数一多必须能纵向滚。之前只有一层 HorizontalScrollView，
         // 纵向根本没有滚动容器，超出的记录就永远看不到（只剩横向能拖）。
@@ -189,14 +298,13 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         // 外层 HorizontalScrollView，长行（文件名很长时）仍然能左右看全。
         // 两层各管一个轴，不会互相抢；也不要反过来套（ScrollView 里放
         // HorizontalScrollView），那样横滑很容易被外层竖滚抢走。
-        // 110dp 刚好四五条的高度，也是这块钱的「下限」：高度是写死的固定值，
-        // 分屏/小屏最多把上面的列表挤小，不会把这块钱压没。
-        final int histH = (int) (110 * d);
+        final int histH = dp(120);
         HorizontalScrollView hscroll = new HorizontalScrollView(this);
-        hscroll.setBackgroundColor(0xFF101418);
+        hscroll.setBackgroundResource(R.drawable.bg_console);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, histH);
-        root.addView(hscroll, hlp);
+        hlp.topMargin = dp(8);
+        body.addView(hscroll, hlp);
 
         historyScroll = new ScrollView(this);
         historyScroll.setVerticalScrollBarEnabled(true);
@@ -205,9 +313,9 @@ public class MainActivity extends Activity implements BridgePump.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         historyView = new TextView(this);
-        historyView.setTextColor(0xFFB8E0B8);
+        historyView.setTextColor(0xFF9FE3B4);
         historyView.setTextSize(11);
-        historyView.setPadding((int) (10 * d), (int) (8 * d), (int) (10 * d), (int) (8 * d));
+        historyView.setPadding(dp(12), dp(9), dp(12), dp(9));
         // 一行一条不折行：折行会把「时间 方向 文件名」三列挤得对不齐，
         // 长行交给外层横向滚动去看。
         historyView.setHorizontallyScrolling(true);
@@ -215,24 +323,137 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         historyScroll.addView(historyView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
+        // ---------- 底部操作区 ----------
         LinearLayout footer = new LinearLayout(this);
         footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setPadding((int) (12 * d), (int) (8 * d), (int) (12 * d), (int) (8 * d));
+        footer.setBackgroundColor(0xFFFFFFFF);
+        footer.setPadding(dp(14), dp(10), dp(14), dp(10));
 
-        Button pick = new Button(this);
-        pick.setText("选择文件发送");
+        TextView pick = chip("选择文件发送", R.drawable.bg_button_primary, 0xFFFFFFFF, 15);
         pick.setOnClickListener(v -> openPickerFor(null));
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        footer.addView(pick, plp);
+        footer.addView(pick, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        Button open = new Button(this);
-        open.setText("打开目录");
+        TextView open = chip("打开目录", R.drawable.bg_button_secondary, 0xFF0B4FBF, 14);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        olp.setMarginStart(dp(10));
         open.setOnClickListener(v -> openDownloadFolder());
-        footer.addView(open);
+        footer.addView(open, olp);
+
         root.addView(footer);
 
         setContentView(root);
+    }
+
+    private void refreshPermissionChips() {
+        keepAliveChip.setText("常驻：" + (Prefs.keepAlive(this) ? "开" : "关"));
+        overlayChip.setText("悬浮窗：" + (OverlayPrompt.canDraw(this) ? "已授" : "未授"));
+        Boolean r = RootUtil.cached();
+        rootChip.setText("Root：" + (r == null ? "检测中" : (r ? "已授权" : "未授权")));
+        if (versionPill != null) {
+            versionPill.setText("v" + UpdateChecker.currentVersion(this));
+        }
+    }
+
+    /** 权限与更新：悬浮窗、Root、检查更新。 */
+    private void showPermissionsDialog() {
+        int pad = dp(20);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, dp(8), pad, 0);
+
+        TextView overlayTip = new TextView(this);
+        overlayTip.setText("悬浮窗权限：有了它，接收确认和版本提示会显示在所有界面之上"
+                + "（当前：" + (OverlayPrompt.canDraw(this) ? "已授权" : "未授权") + "）");
+        overlayTip.setTextSize(13);
+        overlayTip.setTextColor(0xFF333B48);
+        box.addView(overlayTip, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        TextView overlayBtn = chip("打开悬浮窗权限设置 →", R.drawable.bg_button_secondary,
+                0xFF0B4FBF, 14);
+        LinearLayout.LayoutParams oblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        oblp.topMargin = dp(8);
+        overlayBtn.setOnClickListener(v -> {
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } catch (Exception e) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION));
+                } catch (Exception e2) {
+                    toast("无法打开悬浮窗设置：" + e2.getMessage());
+                }
+            }
+        });
+        box.addView(overlayBtn, oblp);
+
+        Boolean r = RootUtil.cached();
+        TextView rootTip = new TextView(this);
+        rootTip.setText("Root 权限：用于高级操作（静默安装等）。没有 root 或拒绝授权不影响普通使用。"
+                + "（当前：" + (r == null ? "未检测" : (r ? "已授权" : "未授权")) + "）");
+        rootTip.setTextSize(13);
+        rootTip.setTextColor(0xFF333B48);
+        LinearLayout.LayoutParams rtlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rtlp.topMargin = dp(16);
+        box.addView(rootTip, rtlp);
+
+        TextView rootBtn = chip("申请 Root 权限", R.drawable.bg_button_secondary, 0xFF0B4FBF, 14);
+        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rblp.topMargin = dp(8);
+        rootBtn.setOnClickListener(v -> {
+            toast("正在申请 Root 权限，请在系统或 Magisk 弹窗中允许…");
+            RootUtil.requestAsync(this, granted -> {
+                refreshPermissionChips();
+                toast(granted ? "Root 权限已授予" : "未获得 Root 权限");
+            });
+        });
+        box.addView(rootBtn, rblp);
+
+        TextView verTip = new TextView(this);
+        verTip.setText("检查更新：当前版本 " + UpdateChecker.currentVersion(this));
+        verTip.setTextSize(13);
+        verTip.setTextColor(0xFF333B48);
+        LinearLayout.LayoutParams vtlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vtlp.topMargin = dp(16);
+        box.addView(verTip, vtlp);
+
+        TextView verBtn = chip("检查更新", R.drawable.bg_button_secondary, 0xFF0B4FBF, 14);
+        LinearLayout.LayoutParams vblp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vblp.topMargin = dp(8);
+        verBtn.setOnClickListener(v -> {
+            toast("正在检查更新…");
+            UpdateChecker.checkAsync(this, true, (res, manual) -> {
+                if (!res.ok) {
+                    toast("检查更新失败：" + (res.error == null ? "网络异常" : res.error));
+                } else if (res.hasUpdate) {
+                    UpdateChecker.promptIfNeeded(this, res, true);
+                } else {
+                    toast("已是最新版本（" + res.latest + "）");
+                }
+            });
+        });
+        box.addView(verBtn, vblp);
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+
+        new AlertDialog.Builder(this)
+                .setTitle("权限与更新")
+                .setView(sv)
+                .setNegativeButton("关闭", null)
+                .show();
+    }
+
+    private void toast(String text) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
     /** 改本机在局域网里显示的名字。 */
@@ -241,12 +462,11 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         input.setText(ShareCore.deviceName());
         input.setSelectAllOnFocus(true);
         input.setSingleLine(true);
-        float d = getResources().getDisplayMetrics().density;
-        int pad = (int) (20 * d);
+        int pad = dp(20);
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, (int) (8 * d), pad, 0);
+        box.setPadding(pad, dp(8), pad, 0);
 
         TextView tip = new TextView(this);
         tip.setText("这个名字会显示在电脑和其他手机的设备列表里。");
@@ -255,7 +475,7 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         box.addView(tip);
         box.addView(input);
 
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("本机名字")
                 .setView(box)
                 .setPositiveButton("保存", (dialog, which) -> applyRename(input.getText().toString()))
@@ -268,30 +488,28 @@ public class MainActivity extends Activity implements BridgePump.Listener {
     private void applyRename(String raw) {
         String applied = ShareCore.rename(this, raw);
         if (applied == null) {
-            android.widget.Toast.makeText(this, "改名失败，请重试",
-                    android.widget.Toast.LENGTH_LONG).show();
+            toast("改名失败，请重试");
             return;
         }
         if (nameView != null) {
             nameView.setText("本机名字：" + applied);
         }
         lastPeerSig = "";
-        android.widget.Toast.makeText(this,
+        Toast.makeText(this,
                 "已改名为「" + applied + "」，对方设备列表里最多一秒就会更新",
-                android.widget.Toast.LENGTH_LONG).show();
+                Toast.LENGTH_LONG).show();
         updateStatus();
     }
 
-    /** 收包相关开关。 */
+    /** 收包、后台、悬浮窗相关开关。 */
     private void showSettingsDialog() {
-        float d = getResources().getDisplayMetrics().density;
-        int pad = (int) (20 * d);
+        int pad = dp(20);
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, (int) (8 * d), pad, 0);
+        box.setPadding(pad, dp(8), pad, 0);
 
-        android.widget.CheckBox apk = new android.widget.CheckBox(this);
+        CheckBox apk = new CheckBox(this);
         apk.setText("收到安装包（.apk）后自动打开安装界面");
         apk.setTextSize(14);
         apk.setChecked(Prefs.apkAutoInstall(this));
@@ -303,13 +521,13 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         apkTip.setTextColor(0xFF666666);
         box.addView(apkTip);
 
-        android.widget.CheckBox clip = new android.widget.CheckBox(this);
+        CheckBox clip = new CheckBox(this);
         clip.setText("收到的文字同时存一份 .txt 到「下载/Huawei Share」");
         clip.setTextSize(14);
         clip.setChecked(Prefs.clipboardToFile(this));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        clp.topMargin = (int) (16 * d);
+        clp.topMargin = dp(12);
         box.addView(clip, clp);
 
         TextView clipTip = new TextView(this);
@@ -318,31 +536,71 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         clipTip.setTextColor(0xFF666666);
         box.addView(clipTip);
 
-        android.widget.CheckBox confirm = new android.widget.CheckBox(this);
+        CheckBox confirm = new CheckBox(this);
         confirm.setText("别人发文件过来时，先问我一句再收");
         confirm.setTextSize(14);
         confirm.setChecked(Prefs.confirmReceive(this));
         LinearLayout.LayoutParams cfp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cfp.topMargin = (int) (16 * d);
+        cfp.topMargin = dp(12);
         box.addView(confirm, cfp);
 
         TextView confirmTip = new TextView(this);
-        confirmTip.setText("会弹一个系统样式的窗口，写明对方是谁、几个文件、多大，"
-                + "可以点「接收」或「拒绝」。关掉就回到谁连上就直接收。");
+        confirmTip.setText("写明对方是谁、几个文件、多大，可以点「接收」或「拒绝」。");
         confirmTip.setTextSize(12);
         confirmTip.setTextColor(0xFF666666);
         box.addView(confirmTip);
 
-        new android.app.AlertDialog.Builder(this)
+        CheckBox keepAlive = new CheckBox(this);
+        keepAlive.setText("常驻后台运行（保持接收文件）");
+        keepAlive.setTextSize(14);
+        keepAlive.setChecked(Prefs.keepAlive(this));
+        LinearLayout.LayoutParams kalp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        kalp.topMargin = dp(12);
+        box.addView(keepAlive, kalp);
+
+        TextView keepTip = new TextView(this);
+        keepTip.setText("开启后由前台服务保活并常驻通知栏；关掉就只在打开 App 时运行。");
+        keepTip.setTextSize(12);
+        keepTip.setTextColor(0xFF666666);
+        box.addView(keepTip);
+
+        CheckBox overlay = new CheckBox(this);
+        overlay.setText("用悬浮窗在所有界面提示接收确认");
+        overlay.setTextSize(14);
+        overlay.setChecked(Prefs.overlayConfirm(this));
+        LinearLayout.LayoutParams ovlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ovlp.topMargin = dp(12);
+        box.addView(overlay, ovlp);
+
+        TextView overlayTip = new TextView(this);
+        overlayTip.setText("需要悬浮窗权限；没有权限时自动退回普通弹窗 + 通知。");
+        overlayTip.setTextSize(12);
+        overlayTip.setTextColor(0xFF666666);
+        box.addView(overlayTip);
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+
+        new AlertDialog.Builder(this)
                 .setTitle("设置")
-                .setView(box)
+                .setView(sv)
                 .setPositiveButton("保存", (dialog, which) -> {
                     Prefs.setApkAutoInstall(this, apk.isChecked());
                     Prefs.setClipboardToFile(this, clip.isChecked());
                     Prefs.setConfirmReceive(this, confirm.isChecked());
-                    android.widget.Toast.makeText(this, "设置已保存",
-                            android.widget.Toast.LENGTH_SHORT).show();
+                    boolean wasKeep = Prefs.keepAlive(this);
+                    Prefs.setKeepAlive(this, keepAlive.isChecked());
+                    Prefs.setOverlayConfirm(this, overlay.isChecked());
+                    if (keepAlive.isChecked() && !wasKeep) {
+                        startKeepAliveService();
+                    } else if (!keepAlive.isChecked() && wasKeep) {
+                        stopKeepAliveService();
+                    }
+                    refreshPermissionChips();
+                    toast("设置已保存");
                 })
                 .setNegativeButton("取消", null)
                 .show();
@@ -352,7 +610,7 @@ public class MainActivity extends Activity implements BridgePump.Listener {
     private void doScan() {
         ShareCore.requestScan();
         lastPeerSig = "";
-        android.widget.Toast.makeText(this, "正在扫描…", android.widget.Toast.LENGTH_SHORT).show();
+        toast("正在扫描…");
     }
 
     private void updateStatus() {
@@ -367,6 +625,12 @@ public class MainActivity extends Activity implements BridgePump.Listener {
                 : ShareCore.deviceName() + " · 正在搜索…";
         if (!status.equals(statusView.getText().toString())) {
             statusView.setText(status);
+        }
+        if (nameView != null) {
+            String n = "本机名字：" + ShareCore.deviceName();
+            if (!n.equals(nameView.getText().toString())) {
+                nameView.setText(n);
+            }
         }
     }
 
@@ -383,8 +647,8 @@ public class MainActivity extends Activity implements BridgePump.Listener {
             try {
                 startActivity(new Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS));
             } catch (Exception ignored) {
-                android.widget.Toast.makeText(this,
-                        "文件在「下载/Huawei Share」", android.widget.Toast.LENGTH_LONG).show();
+                Toast.makeText(this,
+                        "文件在「下载/Huawei Share」", Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -399,8 +663,8 @@ public class MainActivity extends Activity implements BridgePump.Listener {
             startActivityForResult(
                     Intent.createChooser(intent, "选择要发送的文件"), 1001);
         } catch (Exception e) {
-            android.widget.Toast.makeText(this, "打不开文件选择器：" + e,
-                    android.widget.Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "打不开文件选择器：" + e,
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -425,14 +689,14 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         Bridge.Peer target = pendingTarget != null ? pendingTarget : firstTarget();
         pendingTarget = null;
         if (target == null) {
-            android.widget.Toast.makeText(this, "没有可用设备，先让电脑端打开华为分享",
-                    android.widget.Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "没有可用设备，先让电脑端打开华为分享",
+                    Toast.LENGTH_LONG).show();
             return;
         }
         final Bridge.Peer chosen = target;
         Transfer.sendFiles(this, chosen, uris, (ok, message) -> runOnUiThread(() -> {
-            android.widget.Toast.makeText(this, message,
-                    android.widget.Toast.LENGTH_LONG).show();
+            Toast.makeText(this, message,
+                    Toast.LENGTH_LONG).show();
             History.add(this, "发", message);
             renderHistory();
         }));
@@ -489,26 +753,23 @@ public class MainActivity extends Activity implements BridgePump.Listener {
             return;
         }
         hintView.setVisibility(View.GONE);
-        float d = getResources().getDisplayMetrics().density;
-        int pad = (int) (14 * d);
 
         for (Bridge.Peer p : shown) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.HORIZONTAL);
-            card.setBackgroundColor(0xFFFFFFFF);
-            card.setPadding(pad, pad, pad, pad);
+            card.setBackgroundResource(p.canSend() ? R.drawable.bg_card : R.drawable.bg_card_off);
+            card.setPadding(dp(14), dp(14), dp(14), dp(14));
             card.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            int m = (int) (10 * d);
-            lp.setMargins(m, (int) (4 * d), m, (int) (4 * d));
+            lp.setMargins(0, dp(8), 0, 0);
             card.setLayoutParams(lp);
 
             ImageView icon = new ImageView(this);
             icon.setImageResource(p.iconRes());
             LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
-                    (int) (34 * d), (int) (34 * d));
-            ilp.rightMargin = (int) (12 * d);
+                    dp(36), dp(36));
+            ilp.rightMargin = dp(12);
             card.addView(icon, ilp);
 
             LinearLayout texts = new LinearLayout(this);
@@ -517,6 +778,7 @@ public class MainActivity extends Activity implements BridgePump.Listener {
             TextView name = new TextView(this);
             name.setText(p.name);
             name.setTextSize(16);
+            name.setTypeface(null, Typeface.BOLD);
             name.setTextColor(p.online ? 0xFF101418 : 0xFF888888);
             texts.addView(name);
 
@@ -531,7 +793,7 @@ public class MainActivity extends Activity implements BridgePump.Listener {
                 action.setText("点这里发送文件 →");
                 action.setTextSize(12);
                 action.setTextColor(0xFF1F6FEB);
-                action.setPadding(0, (int) (6 * d), 0, 0);
+                action.setPadding(0, dp(6), 0, 0);
                 texts.addView(action);
             }
 
@@ -545,7 +807,6 @@ public class MainActivity extends Activity implements BridgePump.Listener {
                 // 离线/没开分享的卡片留在列表里（用户知道这台设备存在），
                 // 但点不动、整体压暗，免得点半天没反应。
                 card.setAlpha(0.55f);
-                card.setBackgroundColor(0xFFF2F3F5);
             }
 
             peerList.addView(card);
@@ -581,4 +842,3 @@ public class MainActivity extends Activity implements BridgePump.Listener {
         }
     }
 }
-

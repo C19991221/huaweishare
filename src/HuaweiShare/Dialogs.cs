@@ -48,7 +48,7 @@ internal static class Dialogs
 	{
 		try
 		{
-			string version = "0.2.0";
+			string version = "0.3.0";
 			try
 			{
 				nint num = EngineApi.hse_version();
@@ -147,7 +147,7 @@ internal static class Dialogs
 	{
 		try
 		{
-			string text = "HuaweiShare 0.2.0 开源许可说明\n"
+			string text = "HuaweiShare 0.3.0 开源许可说明\n"
 				+ "=====================================\n\n"
 				+ "一、协议层（设备发现 / 传输 / 加密）\n"
 				+ "-------------------------------------\n"
@@ -723,4 +723,3 @@ internal static class Dialogs
 		return null;
 	}
 }
-

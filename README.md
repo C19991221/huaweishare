@@ -87,7 +87,7 @@ PC 端重写 C# 层与传输引擎 · 安卓端基于 HiShare 协议层重写
 - **系统要求**：Windows 10 1809 (17763) 或更高，x64
 - **不需要**单独装 .NET 运行时，安装包自带
 - 安装到 `%LOCALAPPDATA%\Programs\HuaweiShare`，不写系统目录
-- 静默安装：`HuaweiShare-0.2.0-Setup.exe /S`
+- 静默安装：`HuaweiShare-0.3.0-Setup.exe /S`
 - 卸载：设置 → 应用，或运行安装目录下的卸载入口
 
 首次启动会引导你装一次资源管理器右键菜单（可选）。装完后在任意文件上右键就能看到「华为分享」。
@@ -173,7 +173,7 @@ cd src
 
 ```powershell
 # 安装器（Setup.exe，WinForms；payload.zip 与 Uninstall.exe 必须编进程序集资源）
-C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:HuaweiShare-0.2.0-Setup.exe `
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /out:HuaweiShare-0.3.0-Setup.exe `
     /r:System.Windows.Forms.dll /r:System.Drawing.dll `
     /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
     /resource:payload.zip,payload.zip /resource:Uninstall.exe,Uninstall.exe `

@@ -115,9 +115,16 @@ final class ApkInstall {
         String label = describe(context, apk);
         Log.i(TAG, "apk 校验通过: " + apk.getAbsolutePath() + " " + label);
         History.add(context, "收", "安装包已就绪：" + (label == null ? apk.getName() : label));
+        final String shown = label == null ? apk.getName() : label;
+        if (OverlayPrompt.canDraw(context)) {
+            OverlayPrompt.showNotice(context, "收到安装包",
+                    shown + "，校验通过，点击「安装」打开系统安装界面",
+                    "安装", () -> install(context, apk));
+            return;
+        }
         notify(context,
                 "收到安装包",
-                (label == null ? apk.getName() : label) + "，点这里安装",
+                shown + "，点这里安装",
                 apk);
     }
 

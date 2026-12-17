@@ -112,8 +112,8 @@ $unsigned = Join-Path $work "unsigned.apk"
     --java $genDir `
     --min-sdk-version 21 `
     --target-sdk-version 31 `
-    --version-code 2 `
-    --version-name "0.2.0" `
+    --version-code 3 `
+    --version-name "0.3.0" `
     $flatZip
 if ($LASTEXITCODE -ne 0) { throw "aapt2 link 失败" }
 

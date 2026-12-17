@@ -56,7 +56,7 @@ public sealed class SettingsPage : Page, IComponentConnector
 		bool isInstalled = ContextMenuService.IsInstalled;
 		MenuStateText.Text = (isInstalled ? "已安装。右键文件或文件夹即可看到「发送到华为设备」" : "未安装。安装后右键文件即可直接发送");
 		MenuButton.Content = (isInstalled ? "重新安装" : "安装");
-		VersionText.Text = "HuaweiShare 0.2.0 · 引擎 " + EngineVersion();
+		VersionText.Text = "HuaweiShare 0.3.0 · 引擎 " + EngineVersion();
 		try
 		{
 			TextBlock engineStateText = EngineStateText;

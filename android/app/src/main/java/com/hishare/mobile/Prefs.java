@@ -9,6 +9,9 @@ final class Prefs {
     private static final String KEY_APK_AUTO_INSTALL = "apk_auto_install";
     private static final String KEY_CLIP_TO_FILE = "clip_to_file";
     private static final String KEY_CONFIRM_RECEIVE = "confirm_receive";
+    private static final String KEY_KEEP_ALIVE = "keep_alive";
+    private static final String KEY_OVERLAY_CONFIRM = "overlay_confirm";
+    private static final String KEY_ROOT_ASKED = "root_asked";
 
     private Prefs() {}
 
@@ -45,5 +48,35 @@ final class Prefs {
 
     static void setConfirmReceive(Context context, boolean on) {
         prefs(context).edit().putBoolean(KEY_CONFIRM_RECEIVE, on).apply();
+    }
+
+    /** 常驻后台：前台服务保活。默认开，关掉就只在打开 App 时运行。 */
+    static boolean keepAlive(Context context) {
+        return prefs(context).getBoolean(KEY_KEEP_ALIVE, true);
+    }
+
+    static void setKeepAlive(Context context, boolean on) {
+        prefs(context).edit().putBoolean(KEY_KEEP_ALIVE, on).apply();
+    }
+
+    /**
+     * 接收确认弹窗是否用悬浮窗显示在所有界面上。
+     * 默认开；没有悬浮窗权限时自动退回普通 Activity + 通知。
+     */
+    static boolean overlayConfirm(Context context) {
+        return prefs(context).getBoolean(KEY_OVERLAY_CONFIRM, true);
+    }
+
+    static void setOverlayConfirm(Context context, boolean on) {
+        prefs(context).edit().putBoolean(KEY_OVERLAY_CONFIRM, on).apply();
+    }
+
+    /** 是否已经自动申请过一次 root（避免每次启动都弹授权框）。 */
+    static boolean rootAsked(Context context) {
+        return prefs(context).getBoolean(KEY_ROOT_ASKED, false);
+    }
+
+    static void setRootAsked(Context context, boolean on) {
+        prefs(context).edit().putBoolean(KEY_ROOT_ASKED, on).apply();
     }
 }
